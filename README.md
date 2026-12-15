@@ -38,3 +38,6 @@ El taller incluye una entrada independiente para crear frases sin archivo base. 
 
 ## v0.5.0 — Biblioteca y laboratorio local
 Importar videos base al almacenamiento privado, conservarlos sin conexión, reutilizar con el taller y exportar copia. El video de aplausos se importa manualmente; no se publica en el repositorio. Laboratorio experimental de personaje vectorial (no idéntico a la mascota original): movimientos de brazos, rostro y cabeza calculados independientemente, vista en vivo, exportación WebP de 2 s con 15 fps y reducción a 10/8 fps si excede límite. Tres gestos, ritmo, sonrisa, parpadeo, vestimenta y texto. Pendiente prueba en dispositivo y adaptación del personaje definitivo.
+
+## v0.5.1 — Corrección del saludo
+Trayectoria lateral de la mano, codo reposicionado y brazo levantado renderizado por delante del cabello. No se modifican los demás gestos.

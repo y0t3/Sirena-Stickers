@@ -32,10 +32,10 @@ final class SirenaRig {
         oval(c,p,220,252,72,80,EDGE);oval(c,p,225,252,62,76,SKIN);
         Path collar=new Path();collar.moveTo(174,292);collar.quadTo(256,356,338,292);collar.lineTo(350,316);collar.quadTo(256,380,162,316);collar.close();path(c,p,collar,o.santa()?0xfffff5ee:0xffe766c7);
         float leftX=256-(17+70*(1-clap)),rightX=256+(17+70*(1-clap)),handY=344+5*sin(t*2);
-        if(o.motion()==1){leftX=150;rightX=365+24*sin(t*2);handY=230;}
+        if(o.motion()==1){leftX=150;rightX=423+16*sin(t*2);handY=225+3*(float)Math.cos(t*2);}
         if(o.motion()==2){leftX=200-8*s;rightX=312+8*s;handY=350;}
         arm(c,p,166,316,112,396,leftX,o.motion()==1?425:handY,o.santa());
-        arm(c,p,346,316,400,o.motion()==1?300:396,rightX,handY,o.santa());
+        if(o.motion()!=1)arm(c,p,346,316,400,396,rightX,handY,o.santa());
         c.save();c.rotate(o.head()?2.2f*sin(t):0,256,251);
         oval(c,p,147,69,218,222,EDGE);oval(c,p,151,70,210,215,SKIN);
         oval(c,p,142,155,29,48,SKIN);oval(c,p,341,155,29,48,SKIN);
@@ -60,6 +60,8 @@ final class SirenaRig {
             line(c,p,145,93,333,84,28,0xfffff4ed);oval(c,p,353,72,44,44,0xfffff4ed);
         }
         c.restore();
+        // Wave stays outside the face silhouette; draw the raised arm in front of the hair.
+        if(o.motion()==1)arm(c,p,346,316,411,320,rightX,handY,o.santa());
         oval(c,p,244,332,24,23,GOLD);c.restore();
     }
     static byte[] encode(Options o)throws Exception{
