@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
         content.addView(text("Elegí un ZIP o de 3 a 30 WebP. Los animados conservan su movimiento y transparencia.",14,MUTED,false));space(content,24);
         content.addView(text("Taller de stickers",20,WHITE,true));space(content,8);
         Button workshop=button("Crear un sticker",v->workshopOptions());workshop.setEnabled(!busy);content.addView(workshop,new LinearLayout.LayoutParams(-1,dp(52)));
-        space(content,6);content.addView(text("Elegí un video, GIF o imagen. Recorte, fondo verde opcional y tamaño XL. No hace falta un pack.",13,MUTED,false));space(content,24);
+        space(content,6);content.addView(text("Elegí un video, GIF o imagen. Recorte visual, fondo verde, texto y vista previa antes de guardar.",13,MUTED,false));space(content,24);
         content.addView(text("Mis stickers",20,WHITE,true));space(content,8);
         List<SingleStore.Item> singles=SingleStore.list(this);
         if(singles.isEmpty())content.addView(text("Tus creaciones individuales aparecerán acá.",14,MUTED,false));
@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
         List<PackStore.Pack> packs=PackStore.list(this);
         if(packs.isEmpty()){content.addView(text("Todavía no hay packs. Importá la primera colección para empezar.",16,MUTED,false));}
         for(PackStore.Pack p:packs)addCard(p);
-        space(content,18);content.addView(text("v0.3.1 · Sin publicidad ni registro",12,MUTED,false));
+        space(content,18);content.addView(text("v0.4.0 · Sin publicidad ni registro",12,MUTED,false));
     }
     void space(LinearLayout l,int height){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}
     void addCard(PackStore.Pack p){
@@ -123,6 +123,7 @@ public class MainActivity extends Activity {
         ImageView preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
         try{Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(SingleStore.file(this,item.id())));preview.setImageDrawable(d);if(d instanceof AnimatedImageDrawable anim)anim.start();}catch(Exception ignored){}
         card.addView(preview,new LinearLayout.LayoutParams(-1,dp(220)));
+        Button edit=button("Crear variante con texto",v->openEditor(Uri.fromFile(SingleStore.file(this,item.id())),item.name()+" variante"));edit.setEnabled(!busy);card.addView(edit,new LinearLayout.LayoutParams(-1,dp(48)));space(card,6);
         Button save=button("Guardar WebP",v->{singleExportId=item.id();Intent in=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/webp").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,item.name().replaceAll("[^a-zA-Z0-9 _-]","_")+".webp");startActivityForResult(in,105);});save.setEnabled(!busy);card.addView(save,new LinearLayout.LayoutParams(-1,dp(48)));space(card,6);
         LinearLayout row=new LinearLayout(this);
         Button add=button("Sumar a un pack",v->choosePack(item));add.setEnabled(!busy);row.addView(add,new LinearLayout.LayoutParams(0,dp(48),1));
@@ -147,20 +148,13 @@ public class MainActivity extends Activity {
         }).show();
     }
     void workshopOptions(){
-        if(busy)return;LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(18),dp(8),dp(18),dp(8));
-        EditText name=new EditText(this);name.setSingleLine();name.setHint("Nombre del sticker (opcional)");form.addView(name);
-        form.addView(text("Inicio del tramo (segundos)",14,WHITE,false));EditText start=new EditText(this);start.setInputType(8194);start.setText("0");form.addView(start);
-        form.addView(text("Duración máxima (segundos, 1 a 3)",14,WHITE,false));EditText duration=new EditText(this);duration.setInputType(8194);duration.setText("2.5");form.addView(duration);
-        CheckBox green=new CheckBox(this);green.setText("Quitar fondo verde (solo si es uniforme)");form.addView(green);
-        form.addView(text("Elegí un archivo. El tramo se aplica a videos y GIF; WebP conserva su duración.",13,MUTED,false));
-        AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Nuevo sticker · Taller").setView(form).setNegativeButton("Cancelar",null).setPositiveButton("Elegir archivos",null).create();
-        dlg.setOnShowListener(x->dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{
-            double st=Double.parseDouble(start.getText().toString().replace(',','.')),du=Double.parseDouble(duration.getText().toString().replace(',','.'));
-            if(!Double.isFinite(st)||!Double.isFinite(du)||st<0||st>3600||du<1||du>3)throw new Exception();
-            workshopStart=(int)(st*1000);workshopDuration=(int)(du*1000);workshopGreen=green.isChecked();
-            String n=name.getText().toString().trim();pendingName=n.isEmpty()?"Sticker Sirena":n.substring(0,Math.min(128,n.length()));dlg.dismiss();
-            Intent in=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);in.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"video/*","image/*"});startActivityForResult(in,104);
-        }catch(Exception ex){duration.setError("Inicio desde 0 y duración entre 1 y 3 segundos");}}));dlg.show();
+        if(busy)return;
+        Intent in=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+        in.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);in.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"video/*","image/*"});startActivityForResult(in,104);
+    }
+    void openEditor(Uri uri,String name){
+        Intent editor=new Intent(this,EditorActivity.class).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra("name",name);
+        startActivity(editor);
     }
     void namePack(){if(busy)return;EditText e=new EditText(this);e.setSingleLine();e.setHint("Sirena Navidad");e.setTextColor(WHITE);e.setHintTextColor(MUTED);
         new AlertDialog.Builder(this).setTitle("Nombre del pack").setView(e).setNegativeButton("Cancelar",null).setPositiveButton("Elegir archivos",(d,w)->{String s=e.getText().toString().trim();pendingName=s.isEmpty()?"Sirena Navidad":s.substring(0,Math.min(128,s.length()));Intent in=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);in.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/webp","application/zip","application/x-zip-compressed","application/octet-stream"});startActivityForResult(in,101);}).show();}
@@ -172,10 +166,9 @@ public class MainActivity extends Activity {
         if(req==101&&result==RESULT_OK&&data!=null&&!busy){ArrayList<Uri> uris=new ArrayList<>();if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());}else if(data.getData()!=null)uris.add(data.getData());if(uris.isEmpty())return;
             String name=pendingName==null?"Sirena Navidad":pendingName;busy=true;render();io.execute(()->{String status;try{PackStore.save(this,name,uris);status="Pack listo. Tocá Añadir a WhatsApp.";}catch(Exception e){status=e.getMessage()==null?"Error al importar":e.getMessage();}final String msg=status;runOnUiThread(()->{busy=false;render();message(msg);});});}
         if(req==104&&result==RESULT_OK&&data!=null&&!busy){
-            ArrayList<Uri> uris=new ArrayList<>();if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());}else if(data.getData()!=null)uris.add(data.getData());
-            if(uris.size()!=1){message("Elegí un solo archivo.");return;}
-            String name=pendingName==null?"Sirena Taller":pendingName;int start=workshopStart,duration=workshopDuration;boolean green=workshopGreen;busy=true;render();
-            io.execute(()->{String msg;try{byte[] resultBytes=Workshop.convert(this,uris.get(0),start,duration,green);SingleStore.save(this,name,resultBytes);msg="Sticker listo. Miralo en Mis stickers; podés guardar el WebP sin crear un pack.";}catch(Exception e){msg=e.getMessage();}finishTask(msg);});
+            Uri uri=data.getData();if(uri==null&&data.getClipData()!=null&&data.getClipData().getItemCount()==1)uri=data.getClipData().getItemAt(0).getUri();
+            if(uri==null){message("Elegí un solo archivo.");return;}
+            openEditor(uri,"");
         }
         if(req==105&&result==RESULT_OK&&data!=null&&data.getData()!=null&&singleExportId!=null&&!busy){String id=singleExportId;singleExportId=null;Uri dest=data.getData();busy=true;render();io.execute(()->{String msg;try{SingleStore.export(this,id,dest);msg="WebP guardado."; }catch(Exception e){msg=e.getMessage();}finishTask(msg);});}
         if(req==103&&result==RESULT_OK&&data!=null&&data.getData()!=null&&exportId!=null&&!busy){String id=exportId;Uri dest=data.getData();exportId=null;PackStore.Pack p=PackStore.list(this).stream().filter(x->x.id().equals(id)).findFirst().orElse(null);if(p!=null){busy=true;render();io.execute(()->{String msg;try{PackStore.exportPack(this,p,dest);msg="ZIP guardado.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}}

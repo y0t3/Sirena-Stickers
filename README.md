@@ -29,3 +29,6 @@ Referencia: https://github.com/WhatsApp/stickers/tree/main/Android
 
 ## v0.3.1 — stickers individuales
 El taller selecciona un único video, GIF o imagen. Guarda WebP en Mis stickers, con vista previa, exportación y eliminación local. No obliga a crear una colección. Para WhatsApp, la integración de packs sigue requiriendo 3–30: permite seleccionar creaciones individuales o crear una copia de un pack existente con un sticker adicional. Los originales permanecen intactos. Falta probar conversión y nueva interfaz en Android real. La firma persistente sigue pendiente de configuración.
+
+## v0.4.0 — taller visual y texto
+Selección de archivo primero; vista original, controles deslizantes de inicio/duración (video y GIF), reproducción del tramo de video sin sonido, fondo verde opcional, texto de hasta 140 caracteres con degradado/relieve, cuatro paletas, tres posiciones y tamaño. Vista previa del WebP final con fondo ajedrezado y tamaño de archivo, guardar solo después de generar; cambios invalidan la vista previa. Las variantes de stickers individuales preservan el original. GIF muestra la animación original completa; el resultado respeta el recorte. WebP animado conserva duración. Texto superior/inferior reserva espacio, centro superpone. Sin IA de eliminación de fondos complejos. Pendiente prueba en dispositivo y firma fija.

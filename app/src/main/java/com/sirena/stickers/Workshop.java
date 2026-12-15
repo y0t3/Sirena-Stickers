@@ -143,6 +143,9 @@ final class Workshop {
         throw new IOException("No entró en el límite de WhatsApp. Probá un tramo más corto.");
     }
     static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green)throws Exception{
+        return convert(c,uri,startMs,durationMs,green,null);
+    }
+    static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text)throws Exception{
         String mime=c.getContentResolver().getType(uri);byte[] head;
         try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("No se pudo abrir el archivo");head=new byte[12];int len=0,n;while(len<head.length&&(n=in.read(head,len,head.length-len))>0)len+=n;}
         Clip clip=null;List<Frame> normalized=null;
@@ -154,7 +157,7 @@ final class Workshop {
                 Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.getContentResolver(),uri),(d,info,src)->{d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int w=info.getSize().getWidth(),h=info.getSize().getHeight();float q=Math.min(1f,SIZE/(float)Math.max(w,h));d.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(h*q)));});
                 clip=new Clip(Collections.singletonList(new Frame(b,100)),b.getWidth(),b.getHeight());
             }else clip=video(c,uri,startMs,durationMs);
-            normalized=normalize(clip,green);return encode(normalized);
+            normalized=normalize(clip,green);if(text!=null&&!text.phrase().trim().isEmpty())StickerText.apply(normalized,text);return encode(normalized);
         }finally{release(clip);if(normalized!=null)for(Frame f:normalized)f.image().recycle();}
     }
     static PackStore.Pack optimize(Context c,PackStore.Pack p)throws Exception{
