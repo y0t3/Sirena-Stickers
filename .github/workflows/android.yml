@@ -45,8 +45,8 @@ jobs:
         if: failure()
         run: |
           find app/build -name 'lint-results-debug.txt' -exec cat {} \; 2>/dev/null || true
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Sirena-Stickers-0.5.2.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Sirena-Stickers-0.5.3.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Sirena-Stickers-0.5.2
-          path: Sirena-Stickers-0.5.2.apk
+          name: Sirena-Stickers-0.5.3
+          path: Sirena-Stickers-0.5.3.apk

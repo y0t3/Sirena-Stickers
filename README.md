@@ -44,3 +44,6 @@ Trayectoria lateral de la mano, codo reposicionado y brazo levantado renderizado
 
 ## v0.5.2 — Sirena clásica, primer rig ilustrado
 El laboratorio admite importar una vez el PNG de 512 × 512 preparado a partir de la ficha maestra, con geometría calibrada. El rostro se deforma localmente con una malla para sonrisa, parpadeo y movimiento suave; los brazos se dibujan de forma independiente por encima del retrato. Solo aplausos en este modo; el prototipo previo mantiene sus tres gestos y vestimenta navideña. No es un rig 3D ni una separación completa de la ilustración original: los brazos son gráficos y el retrato es un recorte. El PNG se distribuye aparte y queda guardado localmente. Validación visual en teléfono pendiente.
+
+## v0.5.3 — Brazos ilustrados y sonrisa
+Admite atlas PNG 1024×512 preparado con retrato, brazo, antebrazo y mano recortados de la ficha original. Articulaciones independientes, manos orientadas hacia arriba al aplaudir; la v1 de 512×512 sigue disponible. Sonrisa con malla de 64 subdivisiones y deformación localizada de labios y comisuras, sin cambiar la lógica de cabeza/parpadeo. Importar el atlas v2 manualmente. Pendiente validación visual de uniones, manos y sonrisa en Android.

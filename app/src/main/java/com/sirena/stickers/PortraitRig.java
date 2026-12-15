@@ -5,7 +5,7 @@ import java.io.IOException;
 
 /** Experimental 2D rig calibrated to the supplied classic 512px portrait. */
 final class PortraitRig {
-    static final int SIZE=512,MESH=36;
+    static final int SIZE=512,MESH=64;
     static final float PI=(float)Math.PI;
     static float sin(float t){return (float)Math.sin(t);}
     static float cos(float t){return (float)Math.cos(t);}
@@ -14,7 +14,17 @@ final class PortraitRig {
         return v>0?v*v:0;
     }
     static float smooth(float x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);}
-    static void draw(Canvas c,Bitmap art,SirenaRig.Options o,float phase){
+    record Layers(Bitmap portrait,Bitmap upper,Bitmap forearm,Bitmap hand){}
+    static Layers layers(Bitmap atlas){
+        if(atlas.getWidth()==1024&&atlas.getHeight()==512)return new Layers(
+            Bitmap.createBitmap(atlas,0,0,512,512),
+            Bitmap.createBitmap(atlas,520,10,185,275),
+            Bitmap.createBitmap(atlas,750,10,190,235),
+            Bitmap.createBitmap(atlas,520,300,150,200));
+        return new Layers(atlas,null,null,null);
+    }
+    static void draw(Canvas c,Layers layers,SirenaRig.Options o,float phase){
+        Bitmap art=layers.portrait();
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         float t=phase*2*PI, armT=t*o.tempo();
         float blink=o.blink()?Math.max(0,1-Math.abs(phase-.42f)/.065f):0;
@@ -27,10 +37,17 @@ final class PortraitRig {
             // Local eyelid compression and subtle lip movement. The neck and clothing stay intact.
             float left=influence(x,y,227,139,34,20),right=influence(x,y,306,109,32,20);
             dy-=(y-139)*left*blink*.87f+(y-109)*right*blink*.87f;
-            float mouth=influence(x,y,285,195,38,25);
-            float opening=smile*(.35f+.65f*sin(t+.6f));
-            dy+=(y-195)*mouth*opening*.28f;
-            dy-=mouth*smile*1.7f*cos(t);
+            // Mouth follows the diagonal of the original lips. The lower lip moves more
+            // than the upper lip; the surrounding jaw and neck are left untouched.
+            float mx=x-286,my=y-194;
+            float u=.94f*mx-.342f*my,v=.342f*mx+.94f*my;
+            float mouth=influence(u,v,0,0,40,24);
+            float opening=smile*(.68f+.32f*sin(t+.6f));
+            float lower=smooth((v+2)/12f),upper=smooth((-v)/11f);
+            float delta=mouth*opening*(lower*13f-upper*3f);
+            dx+=.342f*delta;dy+=.94f*delta;
+            float corner=influence(u,v,26,-2,15,13)+influence(u,v,-26,-2,15,13);
+            dy-=corner*smile*(2.5f+1.2f*cos(t));
             // Feather tiny head rotation into the neck instead of moving a cut-out head.
             float w=smooth((278-y)/100f)*smooth((y-12)/30f);
             float angle=tilt*w,px=dx-286,py=dy-242;
@@ -39,10 +56,34 @@ final class PortraitRig {
         }
         c.drawBitmapMesh(art,MESH,MESH,verts,0,null,0,p);
         // Two independent articulated arms, both in front of the portrait, never through the face.
-        float clap=.5f+.5f*cos(armT*2),gap=20+54*(1-clap);
-        float wristY=341+4*sin(armT*2);
-        arm(c,p,127,296,122+10*clap,392,256-gap,wristY,false);
-        arm(c,p,430,309,422-12*clap,392,256+gap,wristY,true);
+        float clap=.5f+.5f*cos(armT*2);
+        if(layers.upper()!=null){
+            float gap=18+49*(1-clap),wristY=337+2*sin(armT*2);
+            illustratedArm(c,p,layers,154,285,140+5*clap,410,276-gap,wristY,false,clap);
+            illustratedArm(c,p,layers,437,317,421-5*clap,410,276+gap,wristY,true,clap);
+        }else{
+            float gap=20+54*(1-clap),wristY=341+4*sin(armT*2);
+            arm(c,p,127,296,122+10*clap,392,256-gap,wristY,false);
+            arm(c,p,430,309,422-12*clap,392,256+gap,wristY,true);
+        }
+    }
+    // Similarity transform with optional reflection. Each joint is a separate
+    // textured sprite, so the hands do not inherit forearm rotation.
+    static void sprite(Canvas c,Paint p,Bitmap b,float ax,float ay,float bx,float by,float x,float y,float xx,float yy,boolean mirror){
+        float vx=bx-ax,vy=by-ay,wx=xx-x,wy=yy-y;
+        float len=(float)Math.hypot(vx,vy),target=(float)Math.hypot(wx,wy);
+        if(len<.01f||target<.01f)return;
+        float px=vx/len,py=vy/len,qx=wx/target,qy=wy/target,k=target/len,r=mirror?-1:1;
+        float m00=k*(qx*px+r*qy*py),m01=k*(qx*py-r*qy*px);
+        float m10=k*(qy*px-r*qx*py),m11=k*(qy*py+r*qx*px);
+        Matrix m=new Matrix();m.setValues(new float[]{m00,m01,x-m00*ax-m01*ay,m10,m11,y-m10*ax-m11*ay,0,0,1});
+        p.setShader(null);p.setStyle(Paint.Style.FILL);p.setAlpha(255);c.drawBitmap(b,m,p);
+    }
+    static void illustratedArm(Canvas c,Paint p,Layers l,float sx,float sy,float ex,float ey,float wx,float wy,boolean right,float clap){
+        sprite(c,p,l.upper(),48,45,140,240,sx,sy,ex,ey,right);
+        sprite(c,p,l.forearm(),35,200,165,25,ex,ey,wx,wy,right);
+        float tipX=wx+(right?-1:1)*(5+5*(1-clap));
+        sprite(c,p,l.hand(),35,177,115,22,wx,wy,tipX,wy-66,right);
     }
     static void segment(Canvas c,Paint p,float ax,float ay,float bx,float by,float width){
         float dx=bx-ax,dy=by-ay,len=(float)Math.hypot(dx,dy);if(len<1)return;
@@ -71,7 +112,7 @@ final class PortraitRig {
         c.drawLine(-4,-50,-4,-30,p);c.drawLine(4,-51,4,-29,p);c.drawLine(11,-46,11,-26,p);
         p.setStyle(Paint.Style.FILL);c.restore();
     }
-    static byte[] encode(Bitmap art,SirenaRig.Options o)throws Exception{
+    static byte[] encode(Layers art,SirenaRig.Options o)throws Exception{
         for(int fps:new int[]{15,12,10,8}){
             ArrayList<Workshop.Frame> frames=new ArrayList<>();
             try{
