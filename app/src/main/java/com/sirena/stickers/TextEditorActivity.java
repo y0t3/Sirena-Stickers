@@ -11,16 +11,16 @@ import java.nio.ByteBuffer;
 import java.util.concurrent.*;
 
 public final class TextEditorActivity extends Activity {
-    final int BG=0xff14171f,CARD=0xff252a36,PINK=0xffb5a4ff,WHITE=0xfff4f2ff,MUTED=0xffb8bdce;
+    final int BG=Brand.BG,CARD=Brand.CARD,PINK=Brand.PINK,WHITE=Brand.WHITE,MUTED=Brand.MUTED;
     final ExecutorService worker=Executors.newSingleThreadExecutor();
     EditText phrase,name;Spinner palette,position,effect,font,background;SeekBar size,duration;
     CheckBox border,depth,shadow;TextView status,sizeLabel,durationLabel;Button generate,save;ImageView preview;
     Drawable drawable;byte[] result;boolean working;int revision;
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    TextView label(String s,int sp,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(sp);t.setTextColor(color);return t;}
+    TextView label(String s,int sp,int color){TextView t=new TextView(this);t.setText(s);Brand.type(t,sp,sp>=19);t.setTextColor(color);return t;}
     GradientDrawable bg(int c){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(14));return g;}
     void space(LinearLayout l,int n){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(n)));}
-    Button button(LinearLayout l,String s,View.OnClickListener action){Button b=new Button(this);b.setText(s);b.setTextColor(WHITE);b.setTextSize(16);b.setAllCaps(false);b.setBackground(bg(0xff6954de));b.setOnClickListener(action);l.addView(b,new LinearLayout.LayoutParams(-1,dp(50)));space(l,8);return b;}
+    Button button(LinearLayout l,String s,View.OnClickListener action){Button b=new Button(this);b.setText(s);Brand.action(b,Brand.VIOLET,WHITE);b.setOnClickListener(action);l.addView(b,new LinearLayout.LayoutParams(-1,dp(50)));space(l,8);return b;}
     LinearLayout panel(LinearLayout root,String title){LinearLayout p=new LinearLayout(this);p.setOrientation(LinearLayout.VERTICAL);p.setPadding(dp(12),dp(12),dp(12),dp(12));p.setBackground(bg(CARD));p.addView(label(title,19,WHITE));space(p,8);root.addView(p,new LinearLayout.LayoutParams(-1,-2));space(root,12);return p;}
     EditText field(LinearLayout l,String hint,int max,boolean multi){EditText e=new EditText(this);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setSingleLine(!multi);e.setMaxLines(multi?4:1);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});l.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;}
     Spinner choices(LinearLayout l,String title,String[] values){l.addView(label(title,14,MUTED));Spinner s=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,values);a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(a);l.addView(s,new LinearLayout.LayoutParams(-1,dp(46)));return s;}
@@ -29,7 +29,7 @@ public final class TextEditorActivity extends Activity {
         super.onCreate(state);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);setContentView(scroll);
         if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets b=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(18)+b.left,dp(18)+b.top,dp(18)+b.right,dp(18)+b.bottom);return in;});
-        root.addView(label("✧ Solo texto",29,PINK));root.addView(label("Frases, memes y texto animado.",15,MUTED));space(root,14);
+        root.addView(new Brand.Artwork(this,false),new LinearLayout.LayoutParams(-1,dp(90)));space(root,10);root.addView(label("Solo texto",27,WHITE));root.addView(label("Frases, memes y texto animado.",15,MUTED));space(root,12);
         LinearLayout content=panel(root,"1. Escribí");
         phrase=field(content,"Ej.: No tengo sticker para este momento",140,true);
         name=field(content,"Nombre (opcional)",128,false);
@@ -46,7 +46,7 @@ public final class TextEditorActivity extends Activity {
         preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setBackground(new Checker());out.addView(preview,new LinearLayout.LayoutParams(-1,dp(260)));
         status=label("Generá la vista previa antes de guardar.",13,MUTED);out.addView(status);space(out,8);
         generate=button(out,"Generar vista previa",v->generate());save=button(out,"Guardar sticker",v->save());save.setEnabled(false);
-        Button back=button(root,"Volver",v->finish());back.setBackground(bg(0xff41445a));
+        Button back=button(root,"Volver",v->finish());back.setBackground(bg(Brand.INK));
         if(getIntent().getBooleanExtra("meme",false)){palette.setSelection(5);font.setSelection(3);background.setSelection(1);border.setChecked(false);depth.setChecked(false);}
         if(state!=null){background.setSelection(state.getInt("background",0));phrase.setText(state.getString("phrase",""));name.setText(state.getString("name",""));palette.setSelection(state.getInt("palette"));font.setSelection(state.getInt("font"));position.setSelection(state.getInt("position",1));size.setProgress(state.getInt("size",58));effect.setSelection(state.getInt("effect"));duration.setProgress(state.getInt("duration",10));border.setChecked(state.getBoolean("border",true));depth.setChecked(state.getBoolean("depth",true));shadow.setChecked(state.getBoolean("shadow",false));}
         phrase.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int z){}public void onTextChanged(CharSequence s,int a,int b,int c){invalidateResult();}public void afterTextChanged(Editable e){}});

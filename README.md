@@ -80,3 +80,6 @@ Reconstrucción de páginas Ogg desde las duraciones reales de los paquetes Opus
 
 ## v0.9.4 — Recorte visual y edición sonora
 Búsqueda MediaPlayer SEEK_CLOSEST serializada, vista del inicio/fin mientras se mueve cada control, reproducción después de completar la búsqueda y parada al final. Botones de ajuste fino en ambos extremos. Sonido: volumen, inicio de archivo, duración, retardo, grabación local con permiso explícito y cuatro efectos sintéticos. El audio original sigue la velocidad del video por remuestreo (cambia el tono); conserva normalización Ogg y firma. Pendiente comprobar UI, micrófono y sincronía real en dispositivo.
+
+## v1.0.0 — Identidad StickerLab
+Marca pop/meme, ilustraciones vectoriales originales, icono y arranque. Tres pestañas: Crear, Mis stickers y Packs. Sin catálogo Sirena ni acceso al constructor de personaje. Importar archivos para crear se mantiene; restauración ZIP secundaria. Menús de acciones, firma e ID sin cambios.

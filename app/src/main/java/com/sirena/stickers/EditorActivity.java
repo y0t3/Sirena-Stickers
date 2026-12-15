@@ -20,7 +20,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class EditorActivity extends Activity {
-    final int BG=0xff14171f,CARD=0xff252a36,PINK=0xffb5a4ff,WHITE=0xfff4f2ff,MUTED=0xffb8bdce;
+    final int BG=Brand.BG,CARD=Brand.CARD,PINK=Brand.PINK,WHITE=Brand.WHITE,MUTED=Brand.MUTED;
     final ExecutorService worker=Executors.newSingleThreadExecutor();
     final Handler handler=new Handler(Looper.getMainLooper());
     Uri uri; VideoView video; ImageView sourceImage,output; Button play,preview,save;
@@ -32,9 +32,9 @@ public final class EditorActivity extends Activity {
     MediaPlayer sourcePlayer;boolean sourceSeeking,sourcePlayRequested,sourcePlaybackActive;int pendingSeek=-1,trimSeek=-1;TextView sourcePosition;boolean editorVisible;
     SeekBar audioStart,audioLength,audioDelay,audioVolume;TextView audioStartLabel,audioLengthLabel,audioDelayLabel,audioVolumeLabel;LinearLayout audioControls;File recordedFile;MediaRecorder recorder;File recordingTemp;AlertDialog recordingDialog;boolean recording;int audioInfoToken;
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    TextView label(String s,int sz,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(sz);t.setTextColor(color);return t;}
+    TextView label(String s,int sz,int color){TextView t=new TextView(this);t.setText(s);Brand.type(t,sz,sz>=19);t.setTextColor(color);return t;}
     GradientDrawable rounded(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(12));return d;}
-    Button btn(String s,View.OnClickListener cb){Button b=new Button(this);b.setAllCaps(false);b.setText(s);b.setTextColor(WHITE);b.setTextSize(16);b.setBackground(rounded(0xff6954de));b.setOnClickListener(cb);return b;}
+    Button btn(String s,View.OnClickListener cb){Button b=new Button(this);b.setText(s);Brand.action(b,Brand.VIOLET,WHITE);b.setOnClickListener(cb);return b;}
     void space(LinearLayout l,int n){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(n)));}
     void button(LinearLayout l,Button b){l.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));space(l,8);}
     LinearLayout panel(LinearLayout parent,String title){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(12),dp(12),dp(12),dp(12));l.setBackground(rounded(CARD));l.addView(label(title,19,WHITE));space(l,8);parent.addView(l,new LinearLayout.LayoutParams(-1,-2));space(parent,12);return l;}
@@ -47,7 +47,7 @@ public final class EditorActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);setContentView(scroll);
         if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets b=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(18)+b.left,dp(18)+b.top,dp(18)+b.right,dp(18)+b.bottom);return in;});
-        root.addView(label("✦ Editar sticker",29,PINK));root.addView(label("Editá un sticker a la vez.",15,MUTED));space(root,14);
+        root.addView(new Brand.Artwork(this,false),new LinearLayout.LayoutParams(-1,dp(90)));space(root,10);root.addView(label("Editar sticker",27,WHITE));space(root,10);
         LinearLayout src=panel(root,"1. Archivo original");
         sourceLabel=label("Abriendo archivo…",13,MUTED);src.addView(sourceLabel);
         sourceImage=new ImageView(this);sourceImage.setScaleType(ImageView.ScaleType.FIT_CENTER);sourceImage.setBackground(new Checker());src.addView(sourceImage,new LinearLayout.LayoutParams(-1,dp(208)));
@@ -124,7 +124,7 @@ public final class EditorActivity extends Activity {
         preview=btn("Generar vista previa",v->generate());preview.setEnabled(false);button(out,preview);
         listenSound=btn("Reproducir sticker con sonido",v->playSound());listenSound.setEnabled(false);button(out,listenSound);
         save=btn("Guardar sticker",v->save());save.setEnabled(false);button(out,save);
-        Button back=btn("Volver",v->finish());back.setBackground(rounded(0xff41445a));button(root,back);
+        Button back=btn("Volver",v->finish());back.setBackground(rounded(Brand.INK));button(root,back);
         SeekBar.OnSeekBarChangeListener listener=new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar bar,int p,boolean user){if(changing||!user)return;if(bar==size){sizeLabel.setText("Tamaño del texto: "+(28+p));invalidatePreview();}else{updateTrim(bar==start);queueTrimSeek(bar==start?start.getProgress():trimEnd()-1);invalidatePreview();}}
             public void onStartTrackingTouch(SeekBar bar){if(bar!=size)pauseSource();}

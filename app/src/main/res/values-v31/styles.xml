@@ -1,0 +1,1 @@
+<resources><style name="AppTheme" parent="StickerLabBase"><item name="android:windowSplashScreenBackground">#201031</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_stickerlab</item></style></resources>
