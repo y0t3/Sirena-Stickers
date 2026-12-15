@@ -161,9 +161,9 @@ public class MainActivity extends Activity {
         link.setText(LinkImport.extract(initial));box.addView(link);
         Button paste=button("Pegar enlace",v->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null&&cm.hasPrimaryClip()){ClipData clip=cm.getPrimaryClip();if(clip!=null&&clip.getItemCount()>0){CharSequence txt=clip.getItemAt(0).coerceToText(this);link.setText(LinkImport.extract(txt==null?"":txt.toString()));}}});
         box.addView(paste,new LinearLayout.LayoutParams(-1,dp(46)));
-        RadioGroup types=new RadioGroup(this);types.setOrientation(LinearLayout.VERTICAL);String[] modes={"Buscar imágenes y videos","Buscar solo videos MP4"};for(int i=0;i<modes.length;i++){RadioButton option=new RadioButton(this);option.setId(800+i);option.setText(modes[i]);option.setTextColor(WHITE);types.addView(option);}types.check(800);box.addView(types);
+        RadioGroup types=new RadioGroup(this);types.setOrientation(LinearLayout.VERTICAL);final int allId=View.generateViewId(),videoId=View.generateViewId();String[] modes={"Buscar imágenes y videos","Buscar solo videos MP4"};for(int i=0;i<modes.length;i++){RadioButton option=new RadioButton(this);option.setId(i==0?allId:videoId);option.setText(modes[i]);option.setTextColor(WHITE);types.addView(option);}types.check(allId);box.addView(types);
         box.addView(text("Usá enlaces públicos a archivos que tengas permiso de utilizar. No descarga contenido protegido ni requiere iniciar sesión.",13,MUTED,false));
-        new AlertDialog.Builder(this).setTitle("Importar desde Internet").setView(box).setNegativeButton("Cancelar",null).setPositiveButton("Obtener",(d,w)->importLink(link.getText().toString(),true,types.getCheckedRadioButtonId()==801)).show();
+        new AlertDialog.Builder(this).setTitle("Importar desde Internet").setView(box).setNegativeButton("Cancelar",null).setPositiveButton("Obtener",(d,w)->importLink(link.getText().toString(),true,types.getCheckedRadioButtonId()==videoId)).show();
     }
     void importLink(String value,boolean allowPage,boolean videoOnly){
         if(busy)return;String link=LinkImport.extract(value);if(link.isEmpty()){message("Pegá un enlace HTTPS válido.");return;}
