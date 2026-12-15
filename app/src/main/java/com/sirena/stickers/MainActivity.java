@@ -27,17 +27,17 @@ public class MainActivity extends Activity {
     GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(16));return d;}
     Button button(String label, View.OnClickListener listener){Button b=new Button(this);b.setText(label);Brand.action(b,Brand.VIOLET,WHITE);b.setOnClickListener(listener);return b;}
     void showSplash(){
-        launching=true;LinearLayout cover=new LinearLayout(this);cover.setOrientation(LinearLayout.VERTICAL);cover.setBackgroundColor(BG);cover.setGravity(Gravity.CENTER);cover.setPadding(dp(22),dp(22),dp(22),dp(22));cover.addView(new Brand.Artwork(this,true),new LinearLayout.LayoutParams(-1,dp(420)));setContentView(cover);
+        launching=true;FrameLayout cover=Brand.fixed(this,new Brand.Artwork(this,true));if(android.os.Build.VERSION.SDK_INT>=35)cover.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets bars=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return in;});setContentView(cover);
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(!isDestroyed()&&!isFinishing()){launching=false;render();}},650);
     }
     void render(){
-        LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(BG);
+        LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(Color.TRANSPARENT);
         if(android.os.Build.VERSION.SDK_INT>=35)shell.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets bars=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return in;});
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setBackgroundColor(BG);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setBackgroundColor(Color.TRANSPARENT);
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(16),dp(15),dp(16),dp(18));scroll.addView(content);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout nav=new LinearLayout(this);nav.setPadding(dp(7),dp(8),dp(7),dp(8));nav.setBackgroundColor(CARD);String[] titles={"＋ Crear","Mis stickers","Packs"};
         for(int i=0;i<titles.length;i++){final int dest=i;Button tab=button(titles[i],v->{if(!busy&&page!=dest){page=dest;render();}});Brand.action(tab,page==i?Brand.YELLOW:CARD,page==i?Brand.INK:WHITE);tab.setTextSize(14);tab.setSelected(page==i);tab.setEnabled(!busy);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(3),0,dp(3),0);nav.addView(tab,lp);}
-        shell.addView(nav,new LinearLayout.LayoutParams(-1,-2));setContentView(shell);
+        shell.addView(nav,new LinearLayout.LayoutParams(-1,-2));setContentView(Brand.fixed(this,shell));
         if(page==0)renderCreate();else if(page==1)renderSingles();else renderPacks();if(busy){space(content,8);content.addView(text("Procesando…",13,Brand.CYAN,false));}
     }
     void heading(String title,String subtitle){content.addView(text(title,28,WHITE,true));if(!subtitle.isEmpty())content.addView(text(subtitle,14,MUTED,false));space(content,12);}
@@ -49,12 +49,12 @@ public class MainActivity extends Activity {
     void takePhoto(){if(busy)return;try{File dir=new File(getCacheDir(),"camera");if(!dir.exists()&&!dir.mkdirs())throw new java.io.IOException("No se pudo abrir la cámara");File file=File.createTempFile("photo-",".jpg",dir);cameraPath=file.getAbsolutePath();Uri u=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",file);Intent in=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT,u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);in.setClipData(ClipData.newRawUri("Foto",u));startActivityForResult(in,106);}catch(Exception ex){cameraPath=null;message("No se pudo abrir la cámara: "+ex.getMessage());}}
     void pickVideo(){new AlertDialog.Builder(this).setTitle("Elegí el archivo").setItems(new String[]{"Video MP4 / otros videos","GIF animado"},(d,i)->workshopOptions(i==0?"video/*":"image/gif")).setNegativeButton("Cancelar",null).show();}
     void renderCreate(){
-        content.addView(new Brand.Artwork(this,false),new LinearLayout.LayoutParams(-1,dp(126)));space(content,14);heading("¿Qué hacemos hoy?","Tu laboratorio de memes.");
+        content.addView(new Brand.Artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(content,14);heading("¿Qué hacemos hoy?","Tu laboratorio de memes.");
         fullButton("📷  Tomar una foto",Brand.YELLOW,Brand.INK,v->takePhoto());fullButton("↗  Desde Internet",Brand.PINK,Brand.INK,v->linkDialog(""));
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Imagen","Fotos y recortes",Brand.CYAN,v->workshopOptions("image/*"));tile(r,"▶","Video / GIF","Animación y sonido",Brand.PINK,v->pickVideo());content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"T","Solo texto","Frases animadas",Brand.YELLOW,v->startActivity(new Intent(this,TextEditorActivity.class)));tile(r2,"✦","Modo meme","Texto gracioso",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class).putExtra("meme",true)));content.addView(r2);space(content,14);
         fullButton("Editar un sticker existente",CARD,WHITE,v->workshopOptions("*/*"));fullButton("Mis videos base",CARD,WHITE,v->startActivity(new Intent(this,MotionLibraryActivity.class)));
-        space(content,10);TextView footer=text("Y0Sticker · by Guiy0t3 · v1.1.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        space(content,10);TextView footer=text("Y0Sticker · by Guiy0t3 · v1.1.1",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
     }
     void renderSingles(){
         List<SingleStore.Item> singles=SingleStore.list(this);heading("Mis stickers",singles.size()+" creaciones · Tu colección personal");

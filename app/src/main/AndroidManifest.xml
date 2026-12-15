@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <queries><provider android:authorities="com.whatsapp.provider.sticker_whitelist_check"/><provider android:authorities="com.whatsapp.w4b.provider.sticker_whitelist_check"/><package android:name="com.whatsapp"/><package android:name="com.whatsapp.w4b"/></queries>
-    <application android:label="Y0Sticker" android:theme="@style/AppTheme" android:allowBackup="false" android:icon="@drawable/ic_stickerlab">
+    <application android:label="Y0Sticker" android:theme="@style/AppTheme" android:allowBackup="false" android:icon="@drawable/y0_icon" android:roundIcon="@drawable/y0_icon">
         <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="image/*"/><data android:mimeType="video/*"/></intent-filter><intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter></activity>
         <activity android:name=".EditorActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>
         <activity android:name=".TextEditorActivity" android:exported="false"/>

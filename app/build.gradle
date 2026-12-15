@@ -6,8 +6,8 @@ android {
         applicationId 'com.sirena.stickers'
         minSdk 28
         targetSdk 35
-        versionCode 23
-        versionName '1.1.0'
+        versionCode 24
+        versionName '1.1.1'
     }
     signingConfigs {
         if (System.getenv('SIRENA_KEYSTORE_PATH')) {

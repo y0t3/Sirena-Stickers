@@ -20,7 +20,7 @@ public final class MotionLibraryActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("exportId",exportId);}
     @Override protected void onResume(){super.onResume();if(!busy)render();}
     void render(){
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(Brand.BG);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(22),dp(18),dp(22));scroll.addView(root);setContentView(scroll);
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(android.graphics.Color.TRANSPARENT);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(22),dp(18),dp(22));scroll.addView(root);setContentView(Brand.fixed(this,scroll));
         if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,in)->{Insets b=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(18)+b.left,dp(22)+b.top,dp(18)+b.right,dp(22)+b.bottom);return in;});
         root.addView(text("✦ Mis videos base",28,Brand.PINK));root.addView(text("Guardá tus videos base una vez. Reutilizalos con cualquier frase, sin conexión.",15,Brand.MUTED));space(root,14);
         button(root,busy?"Procesando…":"+ Guardar video base",v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,201);});

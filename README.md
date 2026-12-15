@@ -86,3 +86,6 @@ Marca pop/meme, ilustraciones vectoriales originales, icono y arranque. Tres pes
 
 ## v1.1.0 — Y0Sticker, editor visual
 Nombre visible, lema y personajes vectoriales inspirados en referencias del usuario; mismo identificador y firma. Lienzo 512, gesto de pan y pellizco, texto libre fijo y por frases, historial de gestos, cámara con FileProvider, recorte libre y ML Kit para fotos. El exportador comparte coordenadas del lienzo. Vista de video por fotogramas muestreados (reproductor original separado). Animación final, parche transparente y sonido requieren comprobación en vista previa. No incluye aún pincel de recuperación ni reemplazo fotográfico exacto de la marca aprobada. Pendiente pruebas físicas.
+
+## v1.1.1 — Arte de Y0Sticker
+Sustituye los dibujos simplificados por las cuatro imágenes aprobadas en drawable-nodpi: y0_banner.webp, y0_splash.webp, y0_wallpaper.webp, y0_icon.png. Fondo fijo detrás del contenido desplazable con una ligera capa oscura. Cabecera proporcional y presentación de pantalla completa sin deformación. No cambia editor, datos, aplicación ID ni firma. Subir los cuatro recursos para completar esta revisión y activar CI.
