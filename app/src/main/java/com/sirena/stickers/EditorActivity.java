@@ -48,8 +48,7 @@ public final class EditorActivity extends Activity {
         super.onCreate(state);uri=getIntent().getData();try{if(uri==null&&getIntent().hasExtra("download_id"))uri=Uri.fromFile(LinkImport.file(this,getIntent().getStringExtra("download_id")));if(uri==null&&getIntent().hasExtra("motion_id"))uri=Uri.fromFile(MotionStore.file(this,getIntent().getStringExtra("motion_id")));if(uri==null&&getIntent().hasExtra("single_id"))uri=Uri.fromFile(SingleStore.file(this,getIntent().getStringExtra("single_id")));}catch(Exception ex){finish();return;}if(uri==null){finish();return;}
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);setContentView(Brand.fixed(this,scroll));
-        if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets b=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(18)+b.left,dp(18)+b.top,dp(18)+b.right,dp(18)+b.bottom);return in;});
-        root.addView(new Brand.Artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(root,10);root.addView(label("Editar sticker",27,WHITE));space(root,10);
+        root.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(root,10);root.addView(label("Editar sticker",27,WHITE));space(root,10);
         LinearLayout src=panel(root,"1. Archivo original");
         sourceLabel=label("Abriendo archivo…",13,MUTED);src.addView(sourceLabel);
         sourceImage=new ImageView(this);sourceImage.setScaleType(ImageView.ScaleType.FIT_CENTER);sourceImage.setBackground(new Checker());src.addView(sourceImage,new LinearLayout.LayoutParams(-1,dp(208)));

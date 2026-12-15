@@ -27,12 +27,11 @@ public class MainActivity extends Activity {
     GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(16));return d;}
     Button button(String label, View.OnClickListener listener){Button b=new Button(this);b.setText(label);Brand.action(b,Brand.VIOLET,WHITE);b.setOnClickListener(listener);return b;}
     void showSplash(){
-        launching=true;FrameLayout cover=Brand.fixed(this,new Brand.Artwork(this,true));if(android.os.Build.VERSION.SDK_INT>=35)cover.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets bars=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return in;});setContentView(cover);
+        launching=true;FrameLayout cover=Brand.fixed(this,Brand.artwork(this,true));setContentView(cover);
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(!isDestroyed()&&!isFinishing()){launching=false;render();}},650);
     }
     void render(){
         LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(Color.TRANSPARENT);
-        if(android.os.Build.VERSION.SDK_INT>=35)shell.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets bars=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return in;});
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setBackgroundColor(Color.TRANSPARENT);
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(16),dp(15),dp(16),dp(18));scroll.addView(content);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout nav=new LinearLayout(this);nav.setPadding(dp(7),dp(8),dp(7),dp(8));nav.setBackgroundColor(CARD);String[] titles={"＋ Crear","Mis stickers","Packs"};
@@ -49,7 +48,7 @@ public class MainActivity extends Activity {
     void takePhoto(){if(busy)return;try{File dir=new File(getCacheDir(),"camera");if(!dir.exists()&&!dir.mkdirs())throw new java.io.IOException("No se pudo abrir la cámara");File file=File.createTempFile("photo-",".jpg",dir);cameraPath=file.getAbsolutePath();Uri u=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",file);Intent in=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT,u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);in.setClipData(ClipData.newRawUri("Foto",u));startActivityForResult(in,106);}catch(Exception ex){cameraPath=null;message("No se pudo abrir la cámara: "+ex.getMessage());}}
     void pickVideo(){new AlertDialog.Builder(this).setTitle("Elegí el archivo").setItems(new String[]{"Video MP4 / otros videos","GIF animado"},(d,i)->workshopOptions(i==0?"video/*":"image/gif")).setNegativeButton("Cancelar",null).show();}
     void renderCreate(){
-        content.addView(new Brand.Artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(content,14);heading("¿Qué hacemos hoy?","Tu laboratorio de memes.");
+        content.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(content,14);heading("¿Qué hacemos hoy?","Tu laboratorio de memes.");
         fullButton("📷  Tomar una foto",Brand.YELLOW,Brand.INK,v->takePhoto());fullButton("↗  Desde Internet",Brand.PINK,Brand.INK,v->linkDialog(""));
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Imagen","Fotos y recortes",Brand.CYAN,v->workshopOptions("image/*"));tile(r,"▶","Video / GIF","Animación y sonido",Brand.PINK,v->pickVideo());content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"T","Solo texto","Frases animadas",Brand.YELLOW,v->startActivity(new Intent(this,TextEditorActivity.class)));tile(r2,"✦","Modo meme","Texto gracioso",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class).putExtra("meme",true)));content.addView(r2);space(content,14);

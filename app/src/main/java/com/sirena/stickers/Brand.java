@@ -15,20 +15,39 @@ final class Brand {
     static void type(TextView v,int sp,boolean title){v.setTypeface(title?DISPLAY:BODY);v.setTextSize(sp);}
     // Fixed illustrated wallpaper behind the scrollable UI.
     static android.widget.FrameLayout fixed(Context c,View foreground){
+        if(c instanceof android.app.Activity activity){
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(activity.getWindow(),false);
+            activity.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
         android.widget.FrameLayout frame=new android.widget.FrameLayout(c);frame.setBackgroundColor(BG);
         ImageView wallpaper=new ImageView(c);wallpaper.setImageResource(R.drawable.y0_wallpaper);
         wallpaper.setScaleType(ImageView.ScaleType.CENTER_CROP);wallpaper.setContentDescription(null);wallpaper.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         frame.addView(wallpaper,new android.widget.FrameLayout.LayoutParams(-1,-1));
         View scrim=new View(c);scrim.setBackgroundColor(0x26000000);scrim.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         frame.addView(scrim,new android.widget.FrameLayout.LayoutParams(-1,-1));
-        frame.addView(foreground,new android.widget.FrameLayout.LayoutParams(-1,-1));return frame;
+        frame.addView(foreground,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        // Keep the whole scroll viewport, artwork and navigation inside the safe area.
+        // Apply once at the outer container; never on a scrollable child.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(frame,(v,insets)->{
+            androidx.core.graphics.Insets safe=insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                | androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+                | androidx.core.view.WindowInsetsCompat.Type.ime());
+            v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+            return androidx.core.view.WindowInsetsCompat.CONSUMED;
+        });
+        frame.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            @Override public void onViewAttachedToWindow(View v){androidx.core.view.ViewCompat.requestApplyInsets(v);}
+            @Override public void onViewDetachedFromWindow(View v){}
+        });
+        return frame;
     }
-    static final class Artwork extends ImageView {
-        Artwork(Context c,boolean splash){
-            super(c);setImageResource(splash?R.drawable.y0_splash:R.drawable.y0_banner);
-            setScaleType(ScaleType.FIT_CENTER);setAdjustViewBounds(!splash);
-            setContentDescription("Y0Sticker. Si hay foto, hay sticker..");
-            if(!splash){setBackground(panel(c,0xff201031,14));setClipToOutline(true);}
-        }
+    static ImageView artwork(Context c,boolean splash){
+        ImageView image=new ImageView(c);
+        image.setImageResource(splash?R.drawable.y0_splash:R.drawable.y0_banner);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setAdjustViewBounds(!splash);
+        image.setContentDescription("Y0Sticker. Si hay foto, hay sticker..");
+        if(!splash){image.setBackground(panel(c,0xff201031,14));image.setClipToOutline(true);}
+        return image;
     }
 }

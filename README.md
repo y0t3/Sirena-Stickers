@@ -89,3 +89,6 @@ Nombre visible, lema y personajes vectoriales inspirados en referencias del usua
 
 ## v1.1.1 — Arte de Y0Sticker
 Sustituye los dibujos simplificados por las cuatro imágenes aprobadas en drawable-nodpi: y0_banner.webp, y0_splash.webp, y0_wallpaper.webp, y0_icon.png. Fondo fijo detrás del contenido desplazable con una ligera capa oscura. Cabecera proporcional y presentación de pantalla completa sin deformación. No cambia editor, datos, aplicación ID ni firma. Subir los cuatro recursos para completar esta revisión y activar CI.
+
+### Corrección de integración gráfica v1.1.1
+Se confirmaron los cuatro recursos originales. La cabecera y la presentación usan ImageView estándar (sin subclase innecesaria). Brand.fixed administra una sola vez las áreas seguras del sistema (estado, navegación, recortes de pantalla y teclado) en todas las pantallas, por fuera del ScrollView; el fondo queda fijo. Se conserva la firma, datos y motor de edición. Validación visual en dispositivo pendiente.
