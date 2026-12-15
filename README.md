@@ -41,3 +41,6 @@ Importar videos base al almacenamiento privado, conservarlos sin conexión, reut
 
 ## v0.5.1 — Corrección del saludo
 Trayectoria lateral de la mano, codo reposicionado y brazo levantado renderizado por delante del cabello. No se modifican los demás gestos.
+
+## v0.5.2 — Sirena clásica, primer rig ilustrado
+El laboratorio admite importar una vez el PNG de 512 × 512 preparado a partir de la ficha maestra, con geometría calibrada. El rostro se deforma localmente con una malla para sonrisa, parpadeo y movimiento suave; los brazos se dibujan de forma independiente por encima del retrato. Solo aplausos en este modo; el prototipo previo mantiene sus tres gestos y vestimenta navideña. No es un rig 3D ni una separación completa de la ilustración original: los brazos son gráficos y el retrato es un recorte. El PNG se distribuye aparte y queda guardado localmente. Validación visual en teléfono pendiente.
