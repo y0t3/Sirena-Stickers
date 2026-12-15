@@ -5,6 +5,8 @@
         <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
         <activity android:name=".EditorActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>
         <activity android:name=".TextEditorActivity" android:exported="false"/>
+        <activity android:name=".MotionLibraryActivity" android:exported="false"/>
+        <activity android:name=".RigActivity" android:exported="false"/>
         <provider android:name=".StickerProvider" android:authorities="com.sirena.stickers.stickercontentprovider" android:exported="true" android:readPermission="com.whatsapp.sticker.READ"/>
     </application>
 </manifest>

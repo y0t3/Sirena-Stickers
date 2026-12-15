@@ -36,7 +36,7 @@ public final class EditorActivity extends Activity {
     }
     Spinner choices(LinearLayout l,String title,String[] items){l.addView(label(title,13,MUTED));Spinner s=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,items);a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(a);l.addView(s,new LinearLayout.LayoutParams(-1,dp(46)));return s;}
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);uri=getIntent().getData();if(uri==null){finish();return;}
+        super.onCreate(state);uri=getIntent().getData();try{if(uri==null&&getIntent().hasExtra("motion_id"))uri=Uri.fromFile(MotionStore.file(this,getIntent().getStringExtra("motion_id")));if(uri==null&&getIntent().hasExtra("single_id"))uri=Uri.fromFile(SingleStore.file(this,getIntent().getStringExtra("single_id")));}catch(Exception ex){finish();return;}if(uri==null){finish();return;}
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);setContentView(scroll);
         if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets b=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(18)+b.left,dp(18)+b.top,dp(18)+b.right,dp(18)+b.bottom);return in;});
@@ -52,7 +52,7 @@ public final class EditorActivity extends Activity {
         trim.addView(label("Hasta 3 segundos. Deslizá para elegir el tramo.",12,MUTED));
         LinearLayout options=panel(root,"2. Personalizá");
         name=field(options,"Nombre para guardar",getIntent().getStringExtra("name")==null?"":getIntent().getStringExtra("name"),128,false);
-        green=new CheckBox(this);green.setText("Quitar fondo verde uniforme");green.setTextColor(WHITE);options.addView(green);
+        green=new CheckBox(this);green.setText("Quitar fondo verde uniforme");green.setTextColor(WHITE);green.setChecked(getIntent().getBooleanExtra("green",false));options.addView(green);
         options.addView(label("Texto opcional",14,MUTED));
         phrase=field(options,"Ej.: ¡Voooy!", "",140,true);
         style=choices(options,"Color y relieve",new String[]{"Rosa + violeta","Violeta","Fucsia","Dorado"});

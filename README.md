@@ -35,3 +35,6 @@ Selección de archivo primero; vista original, controles deslizantes de inicio/d
 
 ## v0.4.1 — Solo texto
 El taller incluye una entrada independiente para crear frases sin archivo base. Cuatro paletas, tres familias tipográficas del sistema, tamaño, posición, borde oscuro, relieve y sombra opcionales. Estático o animado (pop, rebote, pulso, vibración, entrada lateral, brillo), 1–3 s a 10 fps. Exporta WebP transparente 512 × 512 mediante el codificador y los límites existentes; la vista previa muestra los bytes reales. Se guarda en Mis stickers y puede exportarse o incorporarse a packs compatibles. Prueba en Android pendiente; firma persistente aún no configurada.
+
+## v0.5.0 — Biblioteca y laboratorio local
+Importar videos base al almacenamiento privado, conservarlos sin conexión, reutilizar con el taller y exportar copia. El video de aplausos se importa manualmente; no se publica en el repositorio. Laboratorio experimental de personaje vectorial (no idéntico a la mascota original): movimientos de brazos, rostro y cabeza calculados independientemente, vista en vivo, exportación WebP de 2 s con 15 fps y reducción a 10/8 fps si excede límite. Tres gestos, ritmo, sonrisa, parpadeo, vestimenta y texto. Pendiente prueba en dispositivo y adaptación del personaje definitivo.

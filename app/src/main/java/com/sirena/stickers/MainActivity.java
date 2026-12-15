@@ -34,7 +34,9 @@ public class MainActivity extends Activity {
         content.addView(text("Elegí un ZIP o de 3 a 30 WebP. Los animados conservan su movimiento y transparencia.",14,MUTED,false));space(content,24);
         content.addView(text("Taller de stickers",20,WHITE,true));space(content,8);
         Button workshop=button("Desde video, GIF o imagen",v->workshopOptions());workshop.setEnabled(!busy);content.addView(workshop,new LinearLayout.LayoutParams(-1,dp(52)));space(content,8);
-        Button onlyText=button("Solo texto",v->startActivity(new Intent(this,TextEditorActivity.class)));onlyText.setEnabled(!busy);content.addView(onlyText,new LinearLayout.LayoutParams(-1,dp(52)));
+        Button onlyText=button("Solo texto",v->startActivity(new Intent(this,TextEditorActivity.class)));onlyText.setEnabled(!busy);content.addView(onlyText,new LinearLayout.LayoutParams(-1,dp(52)));space(content,8);
+        Button bases=button("Biblioteca de movimientos",v->startActivity(new Intent(this,MotionLibraryActivity.class)));bases.setEnabled(!busy);content.addView(bases,new LinearLayout.LayoutParams(-1,dp(52)));space(content,8);
+        Button rig=button("Animar personaje · Laboratorio",v->startActivity(new Intent(this,RigActivity.class)));rig.setEnabled(!busy);content.addView(rig,new LinearLayout.LayoutParams(-1,dp(52)));
         space(content,6);content.addView(text("Elegí un video, GIF o imagen. Recorte visual, fondo verde, texto y vista previa antes de guardar.",13,MUTED,false));space(content,24);
         content.addView(text("Mis stickers",20,WHITE,true));space(content,8);
         List<SingleStore.Item> singles=SingleStore.list(this);
@@ -57,7 +59,7 @@ public class MainActivity extends Activity {
         List<PackStore.Pack> packs=PackStore.list(this);
         if(packs.isEmpty()){content.addView(text("Todavía no hay packs. Importá la primera colección para empezar.",16,MUTED,false));}
         for(PackStore.Pack p:packs)addCard(p);
-        space(content,18);content.addView(text("v0.4.1 · Sin publicidad ni registro",12,MUTED,false));
+        space(content,18);content.addView(text("v0.5.0 · Sin publicidad ni registro",12,MUTED,false));
     }
     void space(LinearLayout l,int height){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}
     void addCard(PackStore.Pack p){
@@ -124,7 +126,7 @@ public class MainActivity extends Activity {
         ImageView preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
         try{Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(SingleStore.file(this,item.id())));preview.setImageDrawable(d);if(d instanceof AnimatedImageDrawable anim)anim.start();}catch(Exception ignored){}
         card.addView(preview,new LinearLayout.LayoutParams(-1,dp(220)));
-        Button edit=button("Crear variante con texto",v->openEditor(Uri.fromFile(SingleStore.file(this,item.id())),item.name()+" variante"));edit.setEnabled(!busy);card.addView(edit,new LinearLayout.LayoutParams(-1,dp(48)));space(card,6);
+        Button edit=button("Crear variante con texto",v->startActivity(new Intent(this,EditorActivity.class).putExtra("single_id",item.id()).putExtra("name",item.name()+" variante")));edit.setEnabled(!busy);card.addView(edit,new LinearLayout.LayoutParams(-1,dp(48)));space(card,6);
         Button save=button("Guardar WebP",v->{singleExportId=item.id();Intent in=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/webp").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,item.name().replaceAll("[^a-zA-Z0-9 _-]","_")+".webp");startActivityForResult(in,105);});save.setEnabled(!busy);card.addView(save,new LinearLayout.LayoutParams(-1,dp(48)));space(card,6);
         LinearLayout row=new LinearLayout(this);
         Button add=button("Sumar a un pack",v->choosePack(item));add.setEnabled(!busy);row.addView(add,new LinearLayout.LayoutParams(0,dp(48),1));
