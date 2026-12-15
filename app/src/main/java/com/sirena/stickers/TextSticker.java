@@ -1,0 +1,98 @@
+package com.sirena.stickers;
+
+import android.graphics.*;
+import java.util.*;
+import java.io.IOException;
+
+final class TextSticker {
+    static final int SIZE=512;
+    static final String[] EFFECTS={"Estático","Pop","Rebote","Pulso","Vibración","Entrada lateral","Brillo"};
+    record Options(String phrase,int palette,int position,int size,int effect,int duration,int font,boolean border,boolean depth,boolean shadow){}
+    static String[] wrap(String s,Paint p,float limit){
+        ArrayList<String> lines=new ArrayList<>();
+        for(String paragraph:s.split("\n",-1)){
+            if(paragraph.trim().isEmpty()){lines.add("");continue;}
+            String line="";
+            for(String word:paragraph.trim().split("\\s+")){
+                String candidate=line.isEmpty()?word:line+" "+word;
+                if(p.measureText(candidate)<=limit){line=candidate;continue;}
+                if(!line.isEmpty()){lines.add(line);line="";}
+                for(int i=0;i<word.length();){
+                    int cp=word.codePointAt(i);String glyph=new String(Character.toChars(cp));i+=Character.charCount(cp);
+                    if(!line.isEmpty()&&p.measureText(line+glyph)>limit){lines.add(line);line="";}
+                    line+=glyph;
+                }
+            }
+            if(!line.isEmpty())lines.add(line);
+        }
+        return lines.toArray(new String[0]);
+    }
+    static Bitmap base(Options o)throws IOException{
+        String phrase=o.phrase().trim();if(phrase.isEmpty())throw new IOException("Escribí una frase");
+        Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
+        String font=o.font()==1?"sans-serif":o.font()==2?"sans-serif-black":"sans-serif-condensed";
+        fill.setTypeface(Typeface.create(font,Typeface.BOLD));fill.setTextAlign(Paint.Align.CENTER);
+        // Use the largest readable text that fits both axes. Long words wrap as needed.
+        float target=Math.max(42,Math.min(100,o.size()))/100f;
+        float maxW=454*target,maxH=430*target,size=200*target;
+        String[] lines;float lineHeight,height;
+        while(true){
+            fill.setTextSize(size);lines=wrap(phrase,fill,maxW);
+            Paint.FontMetrics fm=fill.getFontMetrics();lineHeight=(fm.descent-fm.ascent)*.94f;
+            height=(lines.length-1)*lineHeight+fm.descent-fm.ascent;
+            float widest=0;for(String l:lines)widest=Math.max(widest,fill.measureText(l));
+            if(widest<=maxW&&height<=maxH&&lines.length<=12)break;
+            size-=2;if(size<12)throw new IOException("Frase demasiado larga: acortala o reducí los saltos de línea");
+        }
+        Bitmap b=Bitmap.createBitmap(SIZE,SIZE,Bitmap.Config.ARGB_8888);
+        Canvas c=new Canvas(b);int[] colors=StickerText.COLORS[Math.max(0,Math.min(StickerText.COLORS.length-1,o.palette()))];
+        Paint outline=new Paint(fill);outline.setStyle(Paint.Style.STROKE);outline.setStrokeJoin(Paint.Join.ROUND);outline.setStrokeWidth(Math.max(2,Math.min(8,size*.065f)));outline.setColor(colors[3]);
+        Paint relief=new Paint(fill);relief.setColor(colors[3]);Paint shade=new Paint(fill);shade.setColor(0x62000000);
+        float top=(SIZE-height)/2;float baseline=top-fill.getFontMetrics().ascent;
+        for(int i=0;i<lines.length;i++){
+            float y=baseline+i*lineHeight;
+            if(o.shadow())c.drawText(lines[i],260,y+9,shade);
+            if(o.depth())for(int d=6;d>=1;d--)c.drawText(lines[i],256,y+d,relief);
+            if(o.border())c.drawText(lines[i],256,y,outline);
+            fill.setShader(new LinearGradient(0,y-size,0,y+3,new int[]{colors[0],colors[1],colors[2]},new float[]{0,.45f,1},Shader.TileMode.CLAMP));
+            c.drawText(lines[i],256,y,fill);
+        }
+        return b;
+    }
+    static byte[] create(Options o)throws Exception{
+        Bitmap base=base(o);ArrayList<Workshop.Frame> frames=new ArrayList<>();
+        try{
+            Rect box=Workshop.bounds(base);if(box.isEmpty())throw new IOException("No quedó texto visible");
+            box.inset(-2,-2);box.intersect(0,0,SIZE,SIZE);
+            int duration=Math.max(1000,Math.min(3000,o.duration()));
+            int count=o.effect()==0?1:duration/100;
+            Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+            float motionMargin=(o.effect()==2||o.effect()==4||o.effect()==5)?38:12;
+            float maxDim=SIZE-motionMargin*2;
+            float scale=Math.min(1f,Math.min(maxDim/box.width(),maxDim/box.height()));
+            float bw=box.width()*scale,bh=box.height()*scale;
+            float centerY=o.position()==0?motionMargin+bh/2:o.position()==2?SIZE-motionMargin-bh/2:SIZE/2f;
+            for(int i=0;i<count;i++){
+                float t=count==1?0:i/(float)(count-1),wave=(float)Math.sin(2*Math.PI*t),s=1,dx=0,dy=0;
+                switch(o.effect()){
+                    case 1: s=t<.2f?.7f+.3f*(float)Math.sin(t/.2f*Math.PI/2):t<.4f?1-.09f*(float)Math.sin((t-.2f)/.2f*Math.PI):1;break;
+                    case 2: dy=-Math.abs((float)Math.sin(2*Math.PI*t))*Math.min(28,Math.max(0,centerY-bh/2-5));break;
+                    case 3: s=.88f+.12f*(.5f+.5f*(float)Math.cos(2*Math.PI*t));break;
+                    case 4: dx=13*(float)Math.sin(8*Math.PI*t);dy=3*wave;break;
+                    case 5: dx=t<.32f?-(SIZE*.42f)*(1-t/.32f)*(1-t/.32f):0;break;
+                }
+                Bitmap out=Bitmap.createBitmap(SIZE,SIZE,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(out);
+                RectF dest=new RectF(SIZE/2f+dx-bw*s/2,centerY+dy-bh*s/2,SIZE/2f+dx+bw*s/2,centerY+dy+bh*s/2);
+                canvas.drawBitmap(base,box,dest,paint);
+                if(o.effect()==6){
+                    // A moving light streak clipped to the existing alpha, never an opaque background.
+                    Paint shine=new Paint(Paint.ANTI_ALIAS_FLAG);float x=-90+(SIZE+180)*t;
+                    shine.setShader(new LinearGradient(x-75,0,x+75,0,new int[]{0x00ffffff,0x9affffff,0x00ffffff},null,Shader.TileMode.CLAMP));
+                    shine.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));canvas.drawRect(0,0,SIZE,SIZE,shine);
+                }
+                frames.add(new Workshop.Frame(out,100));
+            }
+            return Workshop.encode(frames);
+        }finally{base.recycle();for(Workshop.Frame frame:frames)frame.image().recycle();}
+    }
+}

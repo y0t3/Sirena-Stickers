@@ -33,7 +33,8 @@ public class MainActivity extends Activity {
         Button create=button(busy?"Procesando…":"+ Importar pack",v->namePack());create.setEnabled(!busy);content.addView(create,new LinearLayout.LayoutParams(-1,dp(56)));space(content,10);
         content.addView(text("Elegí un ZIP o de 3 a 30 WebP. Los animados conservan su movimiento y transparencia.",14,MUTED,false));space(content,24);
         content.addView(text("Taller de stickers",20,WHITE,true));space(content,8);
-        Button workshop=button("Crear un sticker",v->workshopOptions());workshop.setEnabled(!busy);content.addView(workshop,new LinearLayout.LayoutParams(-1,dp(52)));
+        Button workshop=button("Desde video, GIF o imagen",v->workshopOptions());workshop.setEnabled(!busy);content.addView(workshop,new LinearLayout.LayoutParams(-1,dp(52)));space(content,8);
+        Button onlyText=button("Solo texto",v->startActivity(new Intent(this,TextEditorActivity.class)));onlyText.setEnabled(!busy);content.addView(onlyText,new LinearLayout.LayoutParams(-1,dp(52)));
         space(content,6);content.addView(text("Elegí un video, GIF o imagen. Recorte visual, fondo verde, texto y vista previa antes de guardar.",13,MUTED,false));space(content,24);
         content.addView(text("Mis stickers",20,WHITE,true));space(content,8);
         List<SingleStore.Item> singles=SingleStore.list(this);
@@ -56,7 +57,7 @@ public class MainActivity extends Activity {
         List<PackStore.Pack> packs=PackStore.list(this);
         if(packs.isEmpty()){content.addView(text("Todavía no hay packs. Importá la primera colección para empezar.",16,MUTED,false));}
         for(PackStore.Pack p:packs)addCard(p);
-        space(content,18);content.addView(text("v0.4.0 · Sin publicidad ni registro",12,MUTED,false));
+        space(content,18);content.addView(text("v0.4.1 · Sin publicidad ni registro",12,MUTED,false));
     }
     void space(LinearLayout l,int height){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}
     void addCard(PackStore.Pack p){
