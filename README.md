@@ -53,3 +53,6 @@ Nueva identidad general, se conservan el applicationId, los datos y el proveedor
 
 ## v0.7.0 — Edición de stickers existentes
 Importación WebP estático/animado, imagen, GIF y video. Recorte temporal WebP, lectura de animaciones de más de 60 cuadros con muestreo hasta aproximadamente 60 cuadros conservando duración. Línea de tiempo de salida con frases independientes, inicio/fin, color, posición y tamaño; pausas sin texto. Compresión adaptativa protege los cambios de frase. Parche rectangular negro, blanco o transparente seleccionado en la vista previa; no reconstruye el fondo ni borra texto con IA. Edición no destructiva; guardar crea una copia. Pendiente validar en dispositivo. Biblioteca pública y transcripción quedan para más adelante.
+
+## v0.7.1 — Parche sincronizado
+El mismo rectángulo puede aplicarse a todo el sticker, a todos los intervalos de diálogo o a una frase elegida. El vínculo con la frase sigue sus cambios de inicio/fin; al eliminarla se requiere elegir otra. El parche se dibuja antes del subtítulo, después de dividir los cuadros en sus fronteras temporales. La compresión preserva las transiciones de diálogo. Se mantiene una sola zona de parche por edición. Pendiente prueba en dispositivo.

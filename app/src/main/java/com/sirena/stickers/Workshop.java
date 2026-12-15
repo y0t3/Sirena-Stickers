@@ -162,9 +162,9 @@ final class Workshop {
         return convert(c,uri,startMs,durationMs,green,text,new Edit(false,1,.5f,.5f,1,0));
     }
     static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit)throws Exception{
-        return convert(c,uri,startMs,durationMs,green,text,edit,Collections.emptyList(),null);
+        return convert(c,uri,startMs,durationMs,green,text,edit,Collections.emptyList(),null,0,-1);
     }
-    static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit,List<Timeline.Cue> cues,Timeline.Mask mask)throws Exception{
+    static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit,List<Timeline.Cue> cues,Timeline.Mask mask,int maskScope,int maskCue)throws Exception{
         String mime=c.getContentResolver().getType(uri);byte[] head;
         try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("No se pudo abrir el archivo");head=new byte[12];int len=0,n;while(len<head.length&&(n=in.read(head,len,head.length-len))>0)len+=n;}
         Clip clip=null;List<Frame> normalized=null;
@@ -179,9 +179,10 @@ final class Workshop {
             clip=crop(clip,edit);normalized=normalize(clip,green);release(clip);clip=null;
             if(normalized.size()==1&&edit.motion()!=0){List<Frame> old=normalized;normalized=animateStill(old.get(0).image(),edit.motion());for(Frame frame:old)frame.image().recycle();}
             if(normalized.size()>1&&edit.speed()!=1){ArrayList<Frame> timed=new ArrayList<>();for(Frame frame:normalized)timed.add(new Frame(frame.image(),Math.max(8,Math.round(frame.ms()/edit.speed()))));normalized=timed;}
-            if(mask!=null)Timeline.cover(normalized,mask);
-            if(text!=null&&!text.phrase().trim().isEmpty()&&cues.isEmpty())StickerText.apply(normalized,text);
-            if(!cues.isEmpty())normalized=Timeline.apply(normalized,cues);
+            if(cues.isEmpty()){
+                if(mask!=null&&maskScope==0)Timeline.cover(normalized,mask);
+                if(text!=null&&!text.phrase().trim().isEmpty())StickerText.apply(normalized,text);
+            }else normalized=Timeline.apply(normalized,cues,mask,maskScope,maskCue);
             return encodeAdaptive(normalized,cues);
         }finally{release(clip);if(normalized!=null)for(Frame f:normalized)f.image().recycle();}
     }
