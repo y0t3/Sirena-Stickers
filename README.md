@@ -71,3 +71,6 @@ Editor: sin sonido, audio original del video recortado a velocidad normal, o arc
 
 ## v0.9.1 — Diagnóstico de importación sonora
 Selector explícito de WhatsApp normal/Business si ambos están instalados, informe copiable con versión, respuesta y lecturas observadas por el proveedor durante la importación. Validación Opus de cabecera y duración descontando pre-skip. Copia silenciosa del pack con identificador nuevo conserva los originales. El proveedor mantiene el contrato oficial; el despliegue de sonidos depende de WhatsApp. Las lecturas observadas no prueban reproducción ni aceptación posterior. Pendiente prueba real.
+
+## v0.9.2 — Firma permanente
+Las compilaciones oficiales de GitHub requieren el secreto `STICKERLAB_SIGNING_BUNDLE` con el almacén PKCS12 y sus credenciales. No se publica la clave. El workflow rechaza la falta del secreto y verifica el certificado SHA-256 antes de subir la APK. Conservar un respaldo privado de la clave; la transición inicial desde una firma temporal requiere reinstalación. Las siguientes actualizaciones deben mantener el certificado, identificador y un versionCode no inferior. Sin cambios funcionales.
