@@ -45,8 +45,8 @@ jobs:
         if: failure()
         run: |
           find app/build -name 'lint-results-debug.txt' -exec cat {} \; 2>/dev/null || true
-      - run: cp app/build/outputs/apk/debug/app-debug.apk StickerLab-0.6.0.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk StickerLab-0.7.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: StickerLab-0.6.0
-          path: StickerLab-0.6.0.apk
+          name: StickerLab-0.7.0
+          path: StickerLab-0.7.0.apk

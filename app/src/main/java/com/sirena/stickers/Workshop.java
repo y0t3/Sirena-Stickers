@@ -33,17 +33,21 @@ final class Workshop {
         if(scale==1)return source;
         Bitmap b=Bitmap.createScaledBitmap(source,Math.max(1,Math.round(source.getWidth()*scale)),Math.max(1,Math.round(source.getHeight()*scale)),true);source.recycle();return b;
     }
-    static Clip webp(byte[] bytes)throws Exception{
+    static int webpDuration(byte[] bytes)throws IOException{
+        int sum=0;for(int i=12;i+8<=bytes.length;){int n=u32(bytes,i+4);long end=i+8L+n;if(end>bytes.length)throw new IOException("WebP dañado");if(tag(bytes,i,"ANMF")&&n>=16){sum+=Math.max(8,le(bytes,i+20));if(sum>3600000)throw new IOException("Animación demasiado larga");}i=(int)(end+(n&1));}return sum;
+    }
+    static Clip webp(byte[] bytes)throws Exception{return webp(bytes,0,10000);}
+    static Clip webp(byte[] bytes,int startMs,int durationMs)throws Exception{
         if(bytes.length<20||!tag(bytes,0,"RIFF")||!tag(bytes,8,"WEBP")||PackStore.u32(bytes,4)+8!=bytes.length)throw new IOException("WebP inválido");
         int w=0,h=0;for(int i=12;i+8<=bytes.length;){int n=u32(bytes,i+4);long end=i+8L+n;if(end>bytes.length)throw new IOException("WebP dañado");if(tag(bytes,i,"VP8X")&&n>=10){w=le(bytes,i+12)+1;h=le(bytes,i+15)+1;break;}i=(int)(end+(n&1));}
         if(w>1024||h>1024)throw new IOException("WebP mayor a 1024 px; reducí el archivo primero");
         ArrayList<Frame> frames=new ArrayList<>();
-        Bitmap canvas=null;
+        Bitmap canvas=null;int clock=0,seen=0;int endMs=Math.min(webpDuration(bytes),startMs+durationMs),step=Math.max(33,(int)Math.ceil(Math.max(1,endMs-startMs)/60.0));
         try{
             for(int i=12;i+8<=bytes.length;){
                 int n=u32(bytes,i+4);long end=i+8L+n;if(end>bytes.length)throw new IOException("WebP dañado");
                 if(tag(bytes,i,"ANMF")){
-                    if(n<16||w<1||h<1||frames.size()>=60)throw new IOException("Animación WebP no compatible (máximo 60 cuadros)");
+                    if(n<16||w<1||h<1||++seen>4000)throw new IOException("Animación WebP no compatible");
                     if(canvas==null){canvas=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);canvas.eraseColor(Color.TRANSPARENT);}
                     int k=i+8,x=le(bytes,k)*2,y=le(bytes,k+3)*2,fw=le(bytes,k+6)+1,fh=le(bytes,k+9)+1,ms=le(bytes,k+12),flags=bytes[k+15]&255;
                     if(x+fw>w||y+fh>h||ms<1)throw new IOException("Fotograma fuera de límites");
@@ -56,12 +60,18 @@ final class Workshop {
                     Canvas c=new Canvas(canvas);Rect rect=new Rect(x,y,x+fw,y+fh);
                     if((flags&2)!=0){c.save();c.clipRect(rect);c.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR);c.restore();}
                     c.drawBitmap(part,null,rect,null);part.recycle();
-                    frames.add(new Frame(fit(canvas.copy(Bitmap.Config.ARGB_8888,false),SIZE),Math.max(8,ms)));
-                    if((flags&1)!=0){c.save();c.clipRect(rect);c.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR);c.restore();}
+                    int frameEnd=clock+Math.max(8,ms),overlap=Math.min(frameEnd,endMs)-Math.max(clock,startMs);
+                    if(overlap>0){
+                        if(frames.isEmpty()||frames.get(frames.size()-1).ms()>=step){frames.add(new Frame(fit(canvas.copy(Bitmap.Config.ARGB_8888,false),SIZE),overlap));}
+                        else{int last=frames.size()-1;Frame old=frames.get(last);frames.set(last,new Frame(old.image(),old.ms()+overlap));}
+                    }
+                    clock=frameEnd;
+                    if((flags&1)!=0){c.save();c.clipRect(rect);c.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR);c.restore();}if(clock>=endMs)break;
                 }
                 i=(int)(end+(n&1));
             }
             if(frames.isEmpty()){
+                if(seen>0)throw new IOException("No hay cuadros en ese tramo");
                 Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes)),(d,info,src)->{d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int a=info.getSize().getWidth(),z=info.getSize().getHeight();float q=Math.min(1f,SIZE/(float)Math.max(a,z));d.setTargetSize(Math.max(1,Math.round(a*q)),Math.max(1,Math.round(z*q)));});
                 frames.add(new Frame(b,100));
             }
@@ -73,7 +83,7 @@ final class Workshop {
         float q=Math.min(1f,SIZE/(float)Math.max(movie.width(),movie.height()));int w=Math.max(1,Math.round(movie.width()*q)),h=Math.max(1,Math.round(movie.height()*q));
         int end=Math.min(movie.duration(),startMs+durationMs);if(end-startMs<200)throw new IOException("El GIF no tiene suficiente duración en ese tramo");
         ArrayList<Frame> frames=new ArrayList<>();
-        int step=Math.max(100,(int)Math.ceil((end-startMs)/40.0));
+        int step=Math.max(50,(int)Math.ceil((end-startMs)/60.0));
         for(int t=startMs;t<end;t+=step){Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(q,q);movie.setTime(t);movie.draw(c,0,0);frames.add(new Frame(b,Math.min(step,end-t)));}
         return new Clip(frames,w,h);
     }
@@ -82,7 +92,7 @@ final class Workshop {
         try{
             m.setDataSource(c,uri);long total=Long.parseLong(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));long end=Math.min(total,startMs+(long)durationMs);
             if(end-startMs<200)throw new IOException("El video no tiene suficiente duración en ese tramo");
-            int step=Math.max(100,(int)Math.ceil((end-startMs)/40.0));
+            int step=Math.max(50,(int)Math.ceil((end-startMs)/60.0));
             for(long t=startMs;t<end;t+=step){
                 Bitmap b=m.getScaledFrameAtTime(t*1000,MediaMetadataRetriever.OPTION_CLOSEST,SIZE,SIZE);
                 if(b==null)throw new IOException("No se pudo leer un fotograma");
@@ -109,14 +119,14 @@ final class Workshop {
     static List<Frame> normalize(Clip c,boolean green)throws IOException{
         ArrayList<Frame> keyed=new ArrayList<>(),out=new ArrayList<>();Rect union=new Rect();
         try{
-            for(Frame f:c.frames()){Bitmap b=keyed(f.image(),green);if(b.getWidth()!=c.width()||b.getHeight()!=c.height()){Bitmap z=Bitmap.createScaledBitmap(b,c.width(),c.height(),true);b.recycle();b=z;}keyed.add(new Frame(b,f.ms()));Rect box=bounds(b);if(!box.isEmpty())union.union(box);}
+            for(Frame f:c.frames()){Bitmap b=keyed(f.image(),green);try{Rect box=bounds(b);if(!box.isEmpty())union.union(box);}finally{b.recycle();}}
             if(union.isEmpty())throw new IOException("No quedó ninguna figura visible");
             union.inset(-2,-2);union.intersect(0,0,c.width(),c.height());
             float scale=Math.min(INNER/(float)union.width(),INNER/(float)union.height());
             int w=Math.round(union.width()*scale),h=Math.round(union.height()*scale);
             Rect dest=new Rect((SIZE-w)/2,(SIZE-h)/2,(SIZE-w)/2+w,(SIZE-h)/2+h);
             Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-            for(Frame f:keyed){Bitmap b=Bitmap.createBitmap(SIZE,SIZE,Bitmap.Config.ARGB_8888);new Canvas(b).drawBitmap(f.image(),union,dest,paint);out.add(new Frame(b,f.ms()));}
+            for(Frame f:c.frames()){Bitmap b=Bitmap.createBitmap(SIZE,SIZE,Bitmap.Config.ARGB_8888);Bitmap k=keyed(f.image(),green);try{new Canvas(b).drawBitmap(k,union,dest,paint);out.add(new Frame(b,f.ms()));}finally{k.recycle();}}
             return out;
         }catch(Exception e){for(Frame f:out)f.image().recycle();throw e;}finally{for(Frame f:keyed)f.image().recycle();}
     }
@@ -152,13 +162,16 @@ final class Workshop {
         return convert(c,uri,startMs,durationMs,green,text,new Edit(false,1,.5f,.5f,1,0));
     }
     static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit)throws Exception{
+        return convert(c,uri,startMs,durationMs,green,text,edit,Collections.emptyList(),null);
+    }
+    static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit,List<Timeline.Cue> cues,Timeline.Mask mask)throws Exception{
         String mime=c.getContentResolver().getType(uri);byte[] head;
         try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("No se pudo abrir el archivo");head=new byte[12];int len=0,n;while(len<head.length&&(n=in.read(head,len,head.length-len))>0)len+=n;}
         Clip clip=null;List<Frame> normalized=null;
         try{
             if(tag(head,0,"RIFF")&&tag(head,8,"WEBP")||tag(head,0,"GIF8")){
                 byte[] b;try(InputStream in=c.getContentResolver().openInputStream(uri)){b=PackStore.read(in,20*1024*1024);}
-                if(tag(head,0,"GIF8"))clip=gif(b,startMs,durationMs);else clip=webp(b);
+                if(tag(head,0,"GIF8"))clip=gif(b,startMs,durationMs);else clip=webp(b,startMs,durationMs);
             }else if(mime!=null&&mime.startsWith("image/")){
                 Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.getContentResolver(),uri),(d,info,src)->{d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int w=info.getSize().getWidth(),h=info.getSize().getHeight();float q=Math.min(1f,SIZE/(float)Math.max(w,h));d.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(h*q)));});
                 clip=new Clip(Collections.singletonList(new Frame(b,100)),b.getWidth(),b.getHeight());
@@ -166,8 +179,10 @@ final class Workshop {
             clip=crop(clip,edit);normalized=normalize(clip,green);release(clip);clip=null;
             if(normalized.size()==1&&edit.motion()!=0){List<Frame> old=normalized;normalized=animateStill(old.get(0).image(),edit.motion());for(Frame frame:old)frame.image().recycle();}
             if(normalized.size()>1&&edit.speed()!=1){ArrayList<Frame> timed=new ArrayList<>();for(Frame frame:normalized)timed.add(new Frame(frame.image(),Math.max(8,Math.round(frame.ms()/edit.speed()))));normalized=timed;}
-            if(text!=null&&!text.phrase().trim().isEmpty())StickerText.apply(normalized,text);
-            return encodeAdaptive(normalized);
+            if(mask!=null)Timeline.cover(normalized,mask);
+            if(text!=null&&!text.phrase().trim().isEmpty()&&cues.isEmpty())StickerText.apply(normalized,text);
+            if(!cues.isEmpty())normalized=Timeline.apply(normalized,cues);
+            return encodeAdaptive(normalized,cues);
         }finally{release(clip);if(normalized!=null)for(Frame f:normalized)f.image().recycle();}
     }
     static Clip crop(Clip source,Edit edit){
@@ -189,12 +204,19 @@ final class Workshop {
             Bitmap b=Bitmap.createBitmap(SIZE,SIZE,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.translate(256+dx,256+dy);c.rotate(angle);c.scale(s,s);c.drawBitmap(src,-256,-256,p);frames.add(new Frame(b,100));}
         return frames;
     }
-    static byte[] encodeAdaptive(List<Frame> frames)throws Exception{
+    static byte[] encodeAdaptive(List<Frame> frames)throws Exception{return encodeAdaptive(frames,Collections.emptyList());}
+    static byte[] encodeAdaptive(List<Frame> frames,List<Timeline.Cue> cues)throws Exception{
         try{return encode(frames);}catch(IOException first){
             if(frames.size()<3)throw first;
             // Drop evenly spaced frames while retaining the full loop duration.
             for(int stride:new int[]{2,3,4,6}){
-                ArrayList<Frame> smaller=new ArrayList<>();for(int i=0;i<frames.size();i+=stride){int ms=0;for(int j=i;j<Math.min(i+stride,frames.size());j++)ms+=frames.get(j).ms();smaller.add(new Frame(frames.get(i).image(),ms));}
+                ArrayList<Frame> smaller=new ArrayList<>();int elapsed=0,previous=-2;
+                for(int i=0;i<frames.size();i++){
+                    Frame frame=frames.get(i);int id=Timeline.active(cues,elapsed+frame.ms()/2);
+                    if(i%stride==0||id!=previous||smaller.isEmpty())smaller.add(frame);
+                    else{int last=smaller.size()-1;Frame old=smaller.get(last);smaller.set(last,new Frame(old.image(),old.ms()+frame.ms()));}
+                    previous=id;elapsed+=frame.ms();
+                }
                 if(smaller.size()<2)break;
                 try{return encode(smaller);}catch(IOException ignored){}
             }

@@ -37,6 +37,7 @@ public class MainActivity extends Activity {
         LinearLayout row2=new LinearLayout(this);
         Button onlyText=button("Solo texto",v->startActivity(new Intent(this,TextEditorActivity.class)));onlyText.setEnabled(!busy);row2.addView(onlyText,new LinearLayout.LayoutParams(0,dp(62),1));
         Button meme=button("Texto gracioso",v->startActivity(new Intent(this,TextEditorActivity.class).putExtra("meme",true)));meme.setEnabled(!busy);LinearLayout.LayoutParams mr=new LinearLayout.LayoutParams(0,dp(62),1);mr.setMarginStart(dp(8));row2.addView(meme,mr);content.addView(row2);space(content,12);
+        Button existing=button("Editar sticker existente",v->workshopOptions("*/*"));existing.setEnabled(!busy);content.addView(existing,new LinearLayout.LayoutParams(-1,dp(52)));space(content,8);
         Button bases=button("Mis videos base",v->startActivity(new Intent(this,MotionLibraryActivity.class)));bases.setEnabled(!busy);content.addView(bases,new LinearLayout.LayoutParams(-1,dp(48)));space(content,8);
         Button create=button(busy?"Procesando…":"+ Importar pack",v->namePack());create.setEnabled(!busy);content.addView(create,new LinearLayout.LayoutParams(-1,dp(48)));space(content,18);
         content.addView(text("Mis stickers",20,WHITE,true));space(content,8);
@@ -60,7 +61,7 @@ public class MainActivity extends Activity {
         List<PackStore.Pack> packs=PackStore.list(this);
         if(packs.isEmpty()){content.addView(text("Todavía no hay packs. Importá la primera colección para empezar.",16,MUTED,false));}
         for(PackStore.Pack p:packs)addCard(p);
-        space(content,18);content.addView(text("v0.6.0 · Sin publicidad ni registro",12,MUTED,false));
+        space(content,18);content.addView(text("v0.7.0 · Sin publicidad ni registro",12,MUTED,false));
     }
     void space(LinearLayout l,int height){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}
     void addCard(PackStore.Pack p){
@@ -127,7 +128,7 @@ public class MainActivity extends Activity {
         ImageView preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
         try{Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(SingleStore.file(this,item.id())));preview.setImageDrawable(d);if(d instanceof AnimatedImageDrawable anim)anim.start();}catch(Exception ignored){}
         card.addView(preview,new LinearLayout.LayoutParams(-1,dp(220)));
-        Button edit=button("Crear variante con texto",v->startActivity(new Intent(this,EditorActivity.class).putExtra("single_id",item.id()).putExtra("name",item.name()+" variante")));edit.setEnabled(!busy);card.addView(edit,new LinearLayout.LayoutParams(-1,dp(48)));space(card,6);
+        Button edit=button("Editar copia",v->startActivity(new Intent(this,EditorActivity.class).putExtra("single_id",item.id()).putExtra("name",item.name()+" variante")));edit.setEnabled(!busy);card.addView(edit,new LinearLayout.LayoutParams(-1,dp(48)));space(card,6);
         Button save=button("Guardar WebP",v->{singleExportId=item.id();Intent in=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/webp").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,item.name().replaceAll("[^a-zA-Z0-9 _-]","_")+".webp");startActivityForResult(in,105);});save.setEnabled(!busy);card.addView(save,new LinearLayout.LayoutParams(-1,dp(48)));space(card,6);
         LinearLayout row=new LinearLayout(this);
         Button add=button("Sumar a un pack",v->choosePack(item));add.setEnabled(!busy);row.addView(add,new LinearLayout.LayoutParams(0,dp(48),1));
@@ -154,7 +155,7 @@ public class MainActivity extends Activity {
     void workshopOptions(String type){
         if(busy)return;
         Intent in=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(type).addCategory(Intent.CATEGORY_OPENABLE);
-        in.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);if(type.equals("*/*"))in.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"video/*","image/gif","image/webp"});startActivityForResult(in,104);
+        in.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);if(type.equals("*/*"))in.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"video/*","image/*"});startActivityForResult(in,104);
     }
     void openEditor(Uri uri,String name){
         Intent editor=new Intent(this,EditorActivity.class).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra("name",name);
