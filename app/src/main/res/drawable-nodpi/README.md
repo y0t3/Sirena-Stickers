@@ -1,1 +1,0 @@
-Recursos de marca Y0Sticker v1.1.1. Subir aquí los cuatro archivos preparados: y0_banner.webp, y0_splash.webp, y0_wallpaper.webp y y0_icon.png. No modificar los nombres. El workflow comprueba su existencia antes de compilar.
