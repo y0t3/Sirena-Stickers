@@ -17,10 +17,11 @@ public class MainActivity extends Activity {
     final int BG=0xff190f25,CARD=0xff382044,PINK=0xfff472b6,WHITE=0xffffedf9,MUTED=0xffd1b5df;
     LinearLayout content; String pendingName; boolean busy=false; String exportId;
     List<Catalog.Entry> catalog=null; String catalogError=null;
+    int workshopStart=0,workshopDuration=2500; boolean workshopGreen=false;
     final java.util.concurrent.ExecutorService io=Executors.newSingleThreadExecutor();
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    @Override public void onCreate(Bundle state){super.onCreate(state);if(state!=null){pendingName=state.getString("name");exportId=state.getString("exportId");}render();}
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("name",pendingName);b.putString("exportId",exportId);}
+    @Override public void onCreate(Bundle state){super.onCreate(state);if(state!=null){pendingName=state.getString("name");exportId=state.getString("exportId");workshopStart=state.getInt("wsStart");workshopDuration=state.getInt("wsDuration",2500);workshopGreen=state.getBoolean("wsGreen");}render();}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("name",pendingName);b.putString("exportId",exportId);b.putInt("wsStart",workshopStart);b.putInt("wsDuration",workshopDuration);b.putBoolean("wsGreen",workshopGreen);}
     TextView text(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
     GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(16));return d;}
     Button button(String label, View.OnClickListener listener){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(WHITE);b.setTextSize(16);b.setBackground(bg(0xffa82789));b.setOnClickListener(listener);return b;}
@@ -29,8 +30,11 @@ public class MainActivity extends Activity {
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(18),dp(26),dp(18),dp(28));scroll.addView(content);setContentView(scroll);
         if(android.os.Build.VERSION.SDK_INT>=35)content.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets bars=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(18)+bars.left,dp(18)+bars.top,dp(18)+bars.right,dp(18)+bars.bottom);return in;});
         content.addView(text("✧ Sirena Stickers",29,PINK,true));content.addView(text("Nuestra sirena, nuestra onda.",15,MUTED,false));space(content,22);
-        Button create=button(busy?"Importando…":"+ Importar pack",v->namePack());create.setEnabled(!busy);content.addView(create,new LinearLayout.LayoutParams(-1,dp(56)));space(content,10);
+        Button create=button(busy?"Procesando…":"+ Importar pack",v->namePack());create.setEnabled(!busy);content.addView(create,new LinearLayout.LayoutParams(-1,dp(56)));space(content,10);
         content.addView(text("Elegí un ZIP o de 3 a 30 WebP. Los animados conservan su movimiento y transparencia.",14,MUTED,false));space(content,24);
+        content.addView(text("Taller de stickers",20,WHITE,true));space(content,8);
+        Button workshop=button("Crear pack desde videos o GIF",v->workshopOptions());workshop.setEnabled(!busy);content.addView(workshop,new LinearLayout.LayoutParams(-1,dp(52)));
+        space(content,6);content.addView(text("Recorte, fondo verde opcional y tamaño XL. Todo en este teléfono.",13,MUTED,false));space(content,24);
         content.addView(text("Catálogo Sirena",20,WHITE,true));space(content,10);
         Button refresh=button("Buscar colecciones",v->refreshCatalog());refresh.setEnabled(!busy);content.addView(refresh,new LinearLayout.LayoutParams(-1,dp(48)));
         if(catalogError!=null)content.addView(text(catalogError,13,MUTED,false));
@@ -45,7 +49,7 @@ public class MainActivity extends Activity {
         List<PackStore.Pack> packs=PackStore.list(this);
         if(packs.isEmpty()){content.addView(text("Todavía no hay packs. Importá la primera colección para empezar.",16,MUTED,false));}
         for(PackStore.Pack p:packs)addCard(p);
-        space(content,18);content.addView(text("v0.2.0 · Sin publicidad ni registro",12,MUTED,false));
+        space(content,18);content.addView(text("v0.3.0 · Sin publicidad ni registro",12,MUTED,false));
     }
     void space(LinearLayout l,int height){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}
     void addCard(PackStore.Pack p){
@@ -64,6 +68,7 @@ public class MainActivity extends Activity {
         Button del=button("Eliminar pack",v->checkDelete(p));del.setEnabled(!busy);del.setBackground(bg(0xff73304d));
         LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(48),1);left.setMarginEnd(dp(5));actions.addView(export,left);
         LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,dp(48),1);right.setMarginStart(dp(5));actions.addView(del,right);card.addView(actions);
+        space(card,8);Button xl=button("Crear copia XL",v->optimizePack(p));xl.setEnabled(!busy);xl.setBackground(bg(0xff563766));card.addView(xl,new LinearLayout.LayoutParams(-1,dp(45)));
         TextView status=text("Comprobando WhatsApp…",12,MUTED,false);card.addView(status);
         io.execute(()->{String result=statusText(p);runOnUiThread(()->{if(!isDestroyed())status.setText(result);});});
         content.addView(card);space(content,12);
@@ -102,6 +107,25 @@ public class MainActivity extends Activity {
     void refreshCatalog(){if(busy)return;busy=true;catalogError=null;render();io.execute(()->{List<Catalog.Entry> result=null;String error=null;try{result=Catalog.list();}catch(Exception ex){error="No se pudo consultar GitHub: "+ex.getMessage();}final List<Catalog.Entry> found=result;final String err=error;runOnUiThread(()->{busy=false;if(isDestroyed())return;if(found!=null)catalog=found;catalogError=err;render();});});}
     void installCatalog(Catalog.Entry e){if(busy)return;busy=true;render();io.execute(()->{String msg;try{Catalog.install(this,e);msg="Colección descargada. Añadila a WhatsApp desde Mis colecciones.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}
     void finishTask(String msg){runOnUiThread(()->{busy=false;if(isDestroyed())return;render();message(msg==null?"No se pudo completar la operación":msg);});}
+    void optimizePack(PackStore.Pack p){
+        if(busy)return;new AlertDialog.Builder(this).setTitle("Crear copia XL").setMessage("Aprovecha el espacio de todos los cuadros sin cortar el movimiento. Conserva el pack original. Puede bajar algo la calidad para respetar el límite de WhatsApp.").setNegativeButton("Cancelar",null).setPositiveButton("Crear",(d,w)->{busy=true;render();io.execute(()->{String msg;try{Workshop.optimize(this,p);msg="Copia XL lista. El original no se modificó.";}catch(Exception e){msg=e.getMessage();}finishTask(msg);});}).show();
+    }
+    void workshopOptions(){
+        if(busy)return;LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(18),dp(8),dp(18),dp(8));
+        EditText name=new EditText(this);name.setSingleLine();name.setHint("Nombre del pack");form.addView(name);
+        form.addView(text("Inicio del tramo (segundos)",14,WHITE,false));EditText start=new EditText(this);start.setInputType(8194);start.setText("0");form.addView(start);
+        form.addView(text("Duración máxima (segundos, 1 a 3)",14,WHITE,false));EditText duration=new EditText(this);duration.setInputType(8194);duration.setText("2.5");form.addView(duration);
+        CheckBox green=new CheckBox(this);green.setText("Quitar fondo verde (solo si es uniforme)");form.addView(green);
+        form.addView(text("Elegí de 3 a 30 archivos del mismo tipo (animados o estáticos). El tramo se aplica a videos y GIF; WebP conserva su duración.",13,MUTED,false));
+        AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Nuevo pack · Taller").setView(form).setNegativeButton("Cancelar",null).setPositiveButton("Elegir archivos",null).create();
+        dlg.setOnShowListener(x->dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{
+            double st=Double.parseDouble(start.getText().toString().replace(',','.')),du=Double.parseDouble(duration.getText().toString().replace(',','.'));
+            if(!Double.isFinite(st)||!Double.isFinite(du)||st<0||st>3600||du<1||du>3)throw new Exception();
+            workshopStart=(int)(st*1000);workshopDuration=(int)(du*1000);workshopGreen=green.isChecked();
+            String n=name.getText().toString().trim();pendingName=n.isEmpty()?"Sirena Taller":n.substring(0,Math.min(128,n.length()));dlg.dismiss();
+            Intent in=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);in.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"video/*","image/*"});startActivityForResult(in,104);
+        }catch(Exception ex){duration.setError("Inicio desde 0 y duración entre 1 y 3 segundos");}}));dlg.show();
+    }
     void namePack(){if(busy)return;EditText e=new EditText(this);e.setSingleLine();e.setHint("Sirena Navidad");e.setTextColor(WHITE);e.setHintTextColor(MUTED);
         new AlertDialog.Builder(this).setTitle("Nombre del pack").setView(e).setNegativeButton("Cancelar",null).setPositiveButton("Elegir archivos",(d,w)->{String s=e.getText().toString().trim();pendingName=s.isEmpty()?"Sirena Navidad":s.substring(0,Math.min(128,s.length()));Intent in=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);in.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/webp","application/zip","application/x-zip-compressed","application/octet-stream"});startActivityForResult(in,101);}).show();}
     void add(PackStore.Pack p){
@@ -111,6 +135,12 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);
         if(req==101&&result==RESULT_OK&&data!=null&&!busy){ArrayList<Uri> uris=new ArrayList<>();if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());}else if(data.getData()!=null)uris.add(data.getData());if(uris.isEmpty())return;
             String name=pendingName==null?"Sirena Navidad":pendingName;busy=true;render();io.execute(()->{String status;try{PackStore.save(this,name,uris);status="Pack listo. Tocá Añadir a WhatsApp.";}catch(Exception e){status=e.getMessage()==null?"Error al importar":e.getMessage();}final String msg=status;runOnUiThread(()->{busy=false;render();message(msg);});});}
+        if(req==104&&result==RESULT_OK&&data!=null&&!busy){
+            ArrayList<Uri> uris=new ArrayList<>();if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());}else if(data.getData()!=null)uris.add(data.getData());
+            if(uris.size()<3||uris.size()>30){message("Elegí de 3 a 30 archivos para crear un pack.");return;}
+            String name=pendingName==null?"Sirena Taller":pendingName;int start=workshopStart,duration=workshopDuration;boolean green=workshopGreen;busy=true;render();
+            io.execute(()->{String msg;try{ArrayList<byte[]> items=new ArrayList<>();for(Uri u:uris)items.add(Workshop.convert(this,u,start,duration,green));PackStore.saveItems(this,name,items,null);msg="Pack creado. Revisá la vista previa antes de añadirlo a WhatsApp.";}catch(Exception e){msg=e.getMessage();}finishTask(msg);});
+        }
         if(req==103&&result==RESULT_OK&&data!=null&&data.getData()!=null&&exportId!=null&&!busy){String id=exportId;Uri dest=data.getData();exportId=null;PackStore.Pack p=PackStore.list(this).stream().filter(x->x.id().equals(id)).findFirst().orElse(null);if(p!=null){busy=true;render();io.execute(()->{String msg;try{PackStore.exportPack(this,p,dest);msg="ZIP guardado.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}}
         if(req==102){if(result==RESULT_OK)message("WhatsApp confirmó el pack.");else if(data!=null&&data.hasExtra("validation_error"))message(data.getStringExtra("validation_error"));else message("Importación no confirmada.");}
     }

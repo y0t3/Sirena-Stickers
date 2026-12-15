@@ -1,6 +1,6 @@
 # Sirena Stickers
 
-Android 9+, v0.2.0. Importación local de packs WebP, previsualización animada, exportación ZIP y alta en WhatsApp. Confirmado por el usuario en v0.1.0: animación y transparencia correctas; la colección XL mejora el tamaño.
+Android 9+, v0.3.0. Importación local de packs WebP, previsualización animada, exportación ZIP y alta en WhatsApp. Confirmado por el usuario en v0.1.0: animación y transparencia correctas; la colección XL mejora el tamaño.
 
 ## Novedades
 - Eliminar una colección local con confirmación. Consulta el estado en WhatsApp y Business, guía al usuario para quitar el pack desde Mis stickers y permite borrarlo solo de Sirena si lo desea.
@@ -9,6 +9,13 @@ Android 9+, v0.2.0. Importación local de packs WebP, previsualización animada,
 - Sin cuentas ni servidor propio. Internet se usa solo cuando el usuario consulta o descarga del catálogo.
 - La API pública de WhatsApp documenta alta y consulta de estado, no una operación de baja remota. No se borran chats, favoritos ni caché de WhatsApp.
 
+## Taller (v0.3.0)
+- Crea un pack nuevo a partir de 3–30 videos, GIF, imágenes o WebP. Videos/GIF: tramo común de 1–3 segundos a 10 fps; WebP conserva la duración (hasta 60 cuadros).
+- Fondo verde opcional (chroma key simple, no segmentación IA), encuadre XL común a toda la animación y salida WebP compatible. La compresión puede reducir calidad; si no entra en el límite se solicita un tramo más corto.
+- Crear copia XL de packs existentes sin modificar el original. Si ya ocupa casi todo el lienzo, conserva los bytes originales.
+- No incluye aún texto personalizado, vista previa del recorte ni edición individual; se valida y previsualiza el resultado en la colección creada.
+- Procesamiento local, no sube imágenes ni videos.
+
 ## Firma de la APK
 La v0.1.0 se compiló con firma debug del runner, que puede variar. NO desinstalar antes de conservar los ZIP. Si Android rechaza la actualización, respaldar los ZIP y reinstalar Sirena (no WhatsApp). La firma persistente se configura mediante secretos del repositorio SIRENA_KEYSTORE_B64, SIRENA_KEYSTORE_PASSWORD, SIRENA_KEY_ALIAS y SIRENA_KEY_PASSWORD. Guardar una copia privada del keystore. Sin ellos se genera APK debug temporal, no apta para garantizar futuras actualizaciones.
 
@@ -16,6 +23,6 @@ La v0.1.0 se compiló con firma debug del runner, que puede variar. NO desinstal
 Subir un ZIP (3–30 WebP compatibles, todos estáticos o todos animados) a catalog/packs, con un nombre ASCII de letras, números, guiones y guiones bajos. La aplicación lo descubre al tocar Buscar colecciones. No incluir datos privados: el repositorio es público. Los archivos gráficos del pack XL y las fichas maestras todavía no están subidos. Ver character/IDENTIDAD.md.
 
 ## Pruebas
-En GitHub Actions descargar el artefacto. Probar en Android alta, borrado local, consulta de estado, eliminación manual en WhatsApp y descarga desde catálogo. Editor de video pendiente.
+En GitHub Actions descargar el artefacto. Probar en Android alta, borrado local, consulta de estado, eliminación manual en WhatsApp y descarga desde catálogo. Taller inicial: prueba pendiente en Android real.
 
 Referencia: https://github.com/WhatsApp/stickers/tree/main/Android

@@ -2,6 +2,10 @@ name: Compilar Sirena Stickers
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'catalog/**'
+      - 'character/**'
+      - 'README.md'
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,8 +41,8 @@ jobs:
           SIRENA_KEY_ALIAS: ${{ secrets.SIRENA_KEY_ALIAS }}
           SIRENA_KEY_PASSWORD: ${{ secrets.SIRENA_KEY_PASSWORD }}
         run: gradle --no-daemon :app:assembleDebug :app:lintDebug
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Sirena-Stickers-0.2.0.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Sirena-Stickers-0.3.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Sirena-Stickers-0.2.0
-          path: Sirena-Stickers-0.2.0.apk
+          name: Sirena-Stickers-0.3.0
+          path: Sirena-Stickers-0.3.0.apk

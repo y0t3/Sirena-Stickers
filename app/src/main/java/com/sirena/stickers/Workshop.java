@@ -1,0 +1,174 @@
+package com.sirena.stickers;
+
+import android.content.Context;
+import android.graphics.*;
+import android.media.MediaMetadataRetriever;
+import android.net.Uri;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+final class Workshop {
+    static final int SIZE=512, INNER=496, LIMIT=500*1024;
+    record Frame(Bitmap image,int ms){}
+    record Clip(List<Frame> frames,int width,int height){}
+    static int le(byte[] b,int i){return PackStore.le(b,i);}
+    static int u32(byte[] b,int i)throws IOException{
+        long n=PackStore.u32(b,i);if(n>Integer.MAX_VALUE)throw new IOException("Archivo no compatible");return (int)n;
+    }
+    static boolean tag(byte[] b,int i,String s){return PackStore.tag(b,i,s);}
+    static void number(ByteArrayOutputStream b,int value,int bytes){for(int i=0;i<bytes;i++)b.write((value>>(8*i))&255);}
+    static void put(ByteArrayOutputStream out,byte[] b){out.write(b,0,b.length);}
+    static void ascii(ByteArrayOutputStream b,String s){put(b,s.getBytes(StandardCharsets.US_ASCII));}
+    static byte[] chunk(String type,byte[] data){
+        ByteArrayOutputStream b=new ByteArrayOutputStream();ascii(b,type);number(b,data.length,4);put(b,data);if((data.length&1)!=0)b.write(0);return b.toByteArray();
+    }
+    static byte[] riff(byte[] body){ByteArrayOutputStream b=new ByteArrayOutputStream();ascii(b,"RIFF");number(b,body.length+4,4);ascii(b,"WEBP");put(b,body);return b.toByteArray();}
+    static byte[] vp8x(int flags,int w,int h){
+        ByteArrayOutputStream b=new ByteArrayOutputStream();b.write(flags);number(b,0,3);number(b,w-1,3);number(b,h-1,3);return chunk("VP8X",b.toByteArray());
+    }
+    static void release(Clip c){if(c!=null)for(Frame f:c.frames())f.image().recycle();}
+    static Bitmap fit(Bitmap source,int max){
+        float scale=Math.min(1f,max/(float)Math.max(source.getWidth(),source.getHeight()));
+        if(scale==1)return source;
+        Bitmap b=Bitmap.createScaledBitmap(source,Math.max(1,Math.round(source.getWidth()*scale)),Math.max(1,Math.round(source.getHeight()*scale)),true);source.recycle();return b;
+    }
+    static Clip webp(byte[] bytes)throws Exception{
+        if(bytes.length<20||!tag(bytes,0,"RIFF")||!tag(bytes,8,"WEBP")||PackStore.u32(bytes,4)+8!=bytes.length)throw new IOException("WebP inválido");
+        int w=0,h=0;for(int i=12;i+8<=bytes.length;){int n=u32(bytes,i+4);long end=i+8L+n;if(end>bytes.length)throw new IOException("WebP dañado");if(tag(bytes,i,"VP8X")&&n>=10){w=le(bytes,i+12)+1;h=le(bytes,i+15)+1;break;}i=(int)(end+(n&1));}
+        if(w>1024||h>1024)throw new IOException("WebP mayor a 1024 px; reducí el archivo primero");
+        ArrayList<Frame> frames=new ArrayList<>();
+        Bitmap canvas=null;
+        try{
+            for(int i=12;i+8<=bytes.length;){
+                int n=u32(bytes,i+4);long end=i+8L+n;if(end>bytes.length)throw new IOException("WebP dañado");
+                if(tag(bytes,i,"ANMF")){
+                    if(n<16||w<1||h<1||frames.size()>=60)throw new IOException("Animación WebP no compatible (máximo 60 cuadros)");
+                    if(canvas==null){canvas=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);canvas.eraseColor(Color.TRANSPARENT);}
+                    int k=i+8,x=le(bytes,k)*2,y=le(bytes,k+3)*2,fw=le(bytes,k+6)+1,fh=le(bytes,k+9)+1,ms=le(bytes,k+12),flags=bytes[k+15]&255;
+                    if(x+fw>w||y+fh>h||ms<1)throw new IOException("Fotograma fuera de límites");
+                    byte[] payload=Arrays.copyOfRange(bytes,k+16,(int)end);
+                    ByteArrayOutputStream body=new ByteArrayOutputStream();boolean alpha=false;
+                    for(int j=0;j+8<=payload.length;){int z=u32(payload,j+4);if(j+8L+z>payload.length)throw new IOException("Fotograma dañado");if(tag(payload,j,"ALPH"))alpha=true;j+=8+z+(z&1);}
+                    if(alpha)put(body,vp8x(16,fw,fh));put(body,payload);byte[] standalone=riff(body.toByteArray());
+                    Bitmap part=BitmapFactory.decodeByteArray(standalone,0,standalone.length);
+                    if(part==null)throw new IOException("No se pudo abrir un cuadro WebP");
+                    Canvas c=new Canvas(canvas);Rect rect=new Rect(x,y,x+fw,y+fh);
+                    if((flags&2)!=0){c.save();c.clipRect(rect);c.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR);c.restore();}
+                    c.drawBitmap(part,null,rect,null);part.recycle();
+                    frames.add(new Frame(fit(canvas.copy(Bitmap.Config.ARGB_8888,false),SIZE),Math.max(8,ms)));
+                    if((flags&1)!=0){c.save();c.clipRect(rect);c.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR);c.restore();}
+                }
+                i=(int)(end+(n&1));
+            }
+            if(frames.isEmpty()){
+                Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes)),(d,info,src)->{d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int a=info.getSize().getWidth(),z=info.getSize().getHeight();float q=Math.min(1f,SIZE/(float)Math.max(a,z));d.setTargetSize(Math.max(1,Math.round(a*q)),Math.max(1,Math.round(z*q)));});
+                frames.add(new Frame(b,100));
+            }
+            return new Clip(frames,frames.get(0).image().getWidth(),frames.get(0).image().getHeight());
+        }catch(Exception e){for(Frame f:frames)f.image().recycle();throw e;}finally{if(canvas!=null)canvas.recycle();}
+    }
+    static Clip gif(byte[] bytes,int startMs,int durationMs)throws Exception{
+        Movie movie=Movie.decodeByteArray(bytes,0,bytes.length);if(movie==null||movie.width()<1||movie.height()<1)throw new IOException("GIF inválido");
+        float q=Math.min(1f,SIZE/(float)Math.max(movie.width(),movie.height()));int w=Math.max(1,Math.round(movie.width()*q)),h=Math.max(1,Math.round(movie.height()*q));
+        int end=Math.min(movie.duration(),startMs+durationMs);if(end-startMs<200)throw new IOException("El GIF no tiene suficiente duración en ese tramo");
+        ArrayList<Frame> frames=new ArrayList<>();
+        for(int t=startMs;t<end;t+=100){Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(q,q);movie.setTime(t);movie.draw(c,0,0);frames.add(new Frame(b,Math.min(100,end-t)));}
+        return new Clip(frames,w,h);
+    }
+    static Clip video(Context c,Uri uri,int startMs,int durationMs)throws Exception{
+        MediaMetadataRetriever m=new MediaMetadataRetriever();ArrayList<Frame> frames=new ArrayList<>();
+        try{
+            m.setDataSource(c,uri);long total=Long.parseLong(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));long end=Math.min(total,startMs+(long)durationMs);
+            if(end-startMs<200)throw new IOException("El video no tiene suficiente duración en ese tramo");
+            for(long t=startMs;t<end;t+=100){
+                Bitmap b=m.getScaledFrameAtTime(t*1000,MediaMetadataRetriever.OPTION_CLOSEST,SIZE,SIZE);
+                if(b==null)throw new IOException("No se pudo leer un fotograma");
+                frames.add(new Frame(fit(b,SIZE),Math.max(8,(int)Math.min(100,end-t))));
+            }
+            return new Clip(frames,frames.get(0).image().getWidth(),frames.get(0).image().getHeight());
+        }catch(Exception e){for(Frame f:frames)f.image().recycle();throw e;}finally{m.release();}
+    }
+    static Bitmap keyed(Bitmap b,boolean green){
+        Bitmap out=b.copy(Bitmap.Config.ARGB_8888,true);
+        if(!green)return out;
+        int w=out.getWidth(),h=out.getHeight();int[] pixels=new int[w*h];out.getPixels(pixels,0,w,0,0,w,h);
+        for(int i=0;i<pixels.length;i++){int p=pixels[i],a=Color.alpha(p),r=Color.red(p),g=Color.green(p),bl=Color.blue(p),ex=g-Math.max(r,bl);
+            if(g>60&&ex>18){float key=Math.min(1f,(ex-18)/60f);a=Math.round(a*(1-key));g=Math.min(g,Math.max(r,bl)+Math.round(ex*(1-key)*(1-key)));}
+            pixels[i]=Color.argb(a,r,g,bl);
+        }
+        out.setPixels(pixels,0,w,0,0,w,h);return out;
+    }
+    static Rect bounds(Bitmap b){
+        int w=b.getWidth(),h=b.getHeight(),l=w,t=h,r=0,bot=0;int[] pixels=new int[w*h];b.getPixels(pixels,0,w,0,0,w,h);
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(Color.alpha(pixels[y*w+x])>=24){l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x+1);bot=Math.max(bot,y+1);}
+        return l<r&&t<bot?new Rect(l,t,r,bot):new Rect();
+    }
+    static List<Frame> normalize(Clip c,boolean green)throws IOException{
+        ArrayList<Frame> keyed=new ArrayList<>(),out=new ArrayList<>();Rect union=new Rect();
+        try{
+            for(Frame f:c.frames()){Bitmap b=keyed(f.image(),green);if(b.getWidth()!=c.width()||b.getHeight()!=c.height()){Bitmap z=Bitmap.createScaledBitmap(b,c.width(),c.height(),true);b.recycle();b=z;}keyed.add(new Frame(b,f.ms()));Rect box=bounds(b);if(!box.isEmpty())union.union(box);}
+            if(union.isEmpty())throw new IOException("No quedó ninguna figura visible");
+            union.inset(-2,-2);union.intersect(0,0,c.width(),c.height());
+            float scale=Math.min(INNER/(float)union.width(),INNER/(float)union.height());
+            int w=Math.round(union.width()*scale),h=Math.round(union.height()*scale);
+            Rect dest=new Rect((SIZE-w)/2,(SIZE-h)/2,(SIZE-w)/2+w,(SIZE-h)/2+h);
+            Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+            for(Frame f:keyed){Bitmap b=Bitmap.createBitmap(SIZE,SIZE,Bitmap.Config.ARGB_8888);new Canvas(b).drawBitmap(f.image(),union,dest,paint);out.add(new Frame(b,f.ms()));}
+            return out;
+        }catch(Exception e){for(Frame f:out)f.image().recycle();throw e;}finally{for(Frame f:keyed)f.image().recycle();}
+    }
+    static byte[] still(Bitmap b,int quality)throws IOException{
+        ByteArrayOutputStream out=new ByteArrayOutputStream();Bitmap.CompressFormat fmt=android.os.Build.VERSION.SDK_INT>=30?Bitmap.CompressFormat.WEBP_LOSSY:Bitmap.CompressFormat.WEBP;
+        if(!b.compress(fmt,quality,out))throw new IOException("No se pudo codificar WebP");return out.toByteArray();
+    }
+    static byte[] payload(byte[] webp)throws Exception{
+        ByteArrayOutputStream out=new ByteArrayOutputStream();boolean image=false;
+        for(int i=12;i+8<=webp.length;){int n=u32(webp,i+4);long end=i+8L+n+(n&1);if(end>webp.length)throw new IOException("WebP de salida inválido");
+            if(tag(webp,i,"ALPH")||tag(webp,i,"VP8 ")||tag(webp,i,"VP8L")){out.write(webp,i,(int)end-i);if(!tag(webp,i,"ALPH"))image=true;}i=(int)end;
+        }
+        if(!image)throw new IOException("No hay imagen WebP");return out.toByteArray();
+    }
+    static byte[] animation(List<Frame> frames,int quality)throws Exception{
+        ByteArrayOutputStream body=new ByteArrayOutputStream();put(body,vp8x(18,SIZE,SIZE));put(body,chunk("ANIM",new byte[6]));
+        for(Frame f:frames){ByteArrayOutputStream data=new ByteArrayOutputStream();number(data,0,6);number(data,SIZE-1,3);number(data,SIZE-1,3);number(data,Math.max(8,f.ms()),3);data.write(2);put(data,payload(still(f.image(),quality)));put(body,chunk("ANMF",data.toByteArray()));if(body.size()>LIMIT)return null;}
+        return riff(body.toByteArray());
+    }
+    static byte[] encode(List<Frame> frames)throws Exception{
+        int duration=0;for(Frame f:frames)duration+=f.ms();if(duration>10000)throw new IOException("Máximo 10 segundos por sticker");
+        for(int q:new int[]{85,72,60,48,36,24,12}){
+            byte[] b=frames.size()==1?still(frames.get(0).image(),q):animation(frames,q);
+            if(b!=null&&b.length<=(frames.size()==1?PackStore.MAX_STATIC:PackStore.MAX_ANIM)){PackStore.validate(b);return b;}
+        }
+        throw new IOException("No entró en el límite de WhatsApp. Probá un tramo más corto.");
+    }
+    static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green)throws Exception{
+        String mime=c.getContentResolver().getType(uri);byte[] head;
+        try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("No se pudo abrir el archivo");head=new byte[12];int len=0,n;while(len<head.length&&(n=in.read(head,len,head.length-len))>0)len+=n;}
+        Clip clip=null;List<Frame> normalized=null;
+        try{
+            if(tag(head,0,"RIFF")&&tag(head,8,"WEBP")||tag(head,0,"GIF8")){
+                byte[] b;try(InputStream in=c.getContentResolver().openInputStream(uri)){b=PackStore.read(in,20*1024*1024);}
+                if(tag(head,0,"GIF8"))clip=gif(b,startMs,durationMs);else clip=webp(b);
+            }else if(mime!=null&&mime.startsWith("image/")){
+                Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.getContentResolver(),uri),(d,info,src)->{d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int w=info.getSize().getWidth(),h=info.getSize().getHeight();float q=Math.min(1f,SIZE/(float)Math.max(w,h));d.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(h*q)));});
+                clip=new Clip(Collections.singletonList(new Frame(b,100)),b.getWidth(),b.getHeight());
+            }else clip=video(c,uri,startMs,durationMs);
+            normalized=normalize(clip,green);return encode(normalized);
+        }finally{release(clip);if(normalized!=null)for(Frame f:normalized)f.image().recycle();}
+    }
+    static PackStore.Pack optimize(Context c,PackStore.Pack p)throws Exception{
+        ArrayList<byte[]> out=new ArrayList<>();
+        for(int i=1;i<=p.count();i++){
+            File file=new File(PackStore.dir(c,p.id()),String.format(Locale.ROOT,"%02d.webp",i));byte[] b;
+            try(InputStream in=new FileInputStream(file)){b=PackStore.read(in,LIMIT);}
+            Clip clip=webp(b);List<Frame> normalized=null;
+            try{
+                Rect union=new Rect();for(Frame frame:clip.frames())union.union(bounds(frame.image()));
+                if(Math.max(union.width(),union.height())>=488)out.add(b);
+                else{normalized=normalize(clip,false);out.add(encode(normalized));}
+            }finally{release(clip);if(normalized!=null)for(Frame frame:normalized)frame.image().recycle();}
+        }
+        return PackStore.saveItems(c,p.name()+" XL",out,null);
+    }
+}
