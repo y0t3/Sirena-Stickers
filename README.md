@@ -77,3 +77,6 @@ Las compilaciones oficiales de GitHub requieren el secreto `STICKERLAB_SIGNING_B
 
 ## v0.9.3 — Compatibilidad de audio Ogg
 Reconstrucción de páginas Ogg desde las duraciones reales de los paquetes Opus, con secuencias y CRC calculados nuevamente. Se aplica a nuevos sonidos. En packs existentes, Pruebas de sonido permite crear una copia reconstruida o una copia con tono de referencia FFmpeg en el primer sticker, sin tocar el original. CI comprueba igualdad de PCM decodificado en una muestra de control y la firma permanente. Pendiente confirmar aceptación por WhatsApp.
+
+## v0.9.4 — Recorte visual y edición sonora
+Búsqueda MediaPlayer SEEK_CLOSEST serializada, vista del inicio/fin mientras se mueve cada control, reproducción después de completar la búsqueda y parada al final. Botones de ajuste fino en ambos extremos. Sonido: volumen, inicio de archivo, duración, retardo, grabación local con permiso explícito y cuatro efectos sintéticos. El audio original sigue la velocidad del video por remuestreo (cambia el tono); conserva normalización Ogg y firma. Pendiente comprobar UI, micrófono y sincronía real en dispositivo.

@@ -23,6 +23,31 @@ final class StickerSound {
     static byte[] create(Context c,Uri uri,int start,int duration)throws Exception{
         if(Build.VERSION.SDK_INT<29)throw new IOException("El audio requiere Android 10 o superior");
         short[] pcm=decode(c,uri,Math.max(0,start),Math.min(9800,Math.max(100,duration)));
+        return encodeSound(c,pcm);
+    }
+    static byte[] createEdited(Context c,Uri uri,int start,int length,int delay,int volume,float speed,int maxSource)throws Exception{
+        if(Build.VERSION.SDK_INT<29)throw new IOException("El audio requiere Android 10 o superior");
+        if(length<100||delay<0||delay>=9800)throw new IOException("El sonido no entra en el tramo. Ajustá su inicio.");
+        length=Math.min(length,9800-delay);
+        int sourceMs=Math.min(maxSource,Math.max(100,(int)Math.ceil(length*speed)));
+        short[] original=decode(c,uri,start,sourceMs);
+        int count=Math.min(length*48,Math.round(original.length/speed));
+        if(count<4800)throw new IOException("Audio demasiado corto");
+        short[] pcm=new short[delay*48+count];
+        for(int i=0;i<count;i++){float at=i*speed;int lo=Math.min(original.length-1,(int)at),hi=Math.min(original.length-1,lo+1);float mix=original[lo]+(original[hi]-original[lo])*(at-lo);pcm[delay*48+i]=(short)Math.max(-32768,Math.min(32767,Math.round(mix*volume/100f)));}
+        return encodeSound(c,pcm);
+    }
+    static void effect(File file,int kind)throws IOException{
+        int n=kind==0?36000:kind==1?43200:kind==2?24000:48000;short[] pcm=new short[n];Random rnd=new Random(73+kind);
+        for(int i=0;i<n;i++){double t=i/(double)RATE,v;
+            if(kind==0)v=(Math.sin(2*Math.PI*880*t)+.45*Math.sin(2*Math.PI*1320*t))*Math.exp(-6*t)*.40;
+            else if(kind==1){double phase=t%0.19;v=(rnd.nextDouble()*2-1)*Math.exp(-45*phase)*.55;}
+            else if(kind==2)v=(Math.sin(2*Math.PI*(290*t-180*t*t))*.65+(rnd.nextDouble()*2-1)*.25)*Math.exp(-12*t);
+            else{double phase=t%0.25;double freq=new double[]{523.25,659.25,783.99,1046.5}[Math.min(3,(int)(t/.25))];v=Math.sin(2*Math.PI*freq*phase)*Math.exp(-4*phase)*.5;}
+            pcm[i]=(short)Math.round(Math.max(-1,Math.min(1,v))*30000);}
+        try(DataOutputStream out=new DataOutputStream(new FileOutputStream(file))){out.writeBytes("RIFF");out.writeInt(Integer.reverseBytes(36+n*2));out.writeBytes("WAVEfmt ");out.writeInt(Integer.reverseBytes(16));out.writeShort(Short.reverseBytes((short)1));out.writeShort(Short.reverseBytes((short)1));out.writeInt(Integer.reverseBytes(RATE));out.writeInt(Integer.reverseBytes(RATE*2));out.writeShort(Short.reverseBytes((short)2));out.writeShort(Short.reverseBytes((short)16));out.writeBytes("data");out.writeInt(Integer.reverseBytes(n*2));for(short v:pcm)out.writeShort(Short.reverseBytes(v));}
+    }
+    static byte[] encodeSound(Context c,short[] pcm)throws Exception{
         File file=File.createTempFile("sticker-sound-",".opus",c.getCacheDir());
         try{encode(pcm,file);byte[] data;try(InputStream in=new FileInputStream(file)){data=PackStore.read(in,MAX);}data=OggTimeline.repair(data,Math.round(pcm.length*1000f/RATE));validate(data);return data;}finally{file.delete();}
     }
