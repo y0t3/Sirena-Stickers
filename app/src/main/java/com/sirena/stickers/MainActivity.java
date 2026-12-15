@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
         List<PackStore.Pack> packs=PackStore.list(this);
         if(packs.isEmpty()){content.addView(text("Todavía no hay packs. Importá la primera colección para empezar.",16,MUTED,false));}
         for(PackStore.Pack p:packs)addCard(p);
-        space(content,18);content.addView(text("v0.9.2 · Sin publicidad ni registro",12,MUTED,false));
+        space(content,18);content.addView(text("v0.9.3 · Sin publicidad ni registro",12,MUTED,false));
     }
     void space(LinearLayout l,int height){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}
     void addCard(PackStore.Pack p){
@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
         }
         space(card,12);
         Button addButton=button("Añadir a WhatsApp",v->add(p));addButton.setEnabled(!busy);card.addView(addButton,new LinearLayout.LayoutParams(-1,dp(50)));
-        if(sounds>0){space(card,6);Button silent=button("Crear copia sin sonido",v->silentCopy(p));silent.setEnabled(!busy);silent.setBackground(bg(0xff41445a));card.addView(silent,new LinearLayout.LayoutParams(-1,dp(46)));}
+        if(sounds>0){space(card,6);Button silent=button("Crear copia sin sonido",v->silentCopy(p));silent.setEnabled(!busy);silent.setBackground(bg(0xff41445a));card.addView(silent,new LinearLayout.LayoutParams(-1,dp(46)));space(card,6);Button test=button("Pruebas de sonido",v->soundTests(p));test.setEnabled(!busy);card.addView(test,new LinearLayout.LayoutParams(-1,dp(46)));}
         space(card,8);LinearLayout actions=new LinearLayout(this);
         Button export=button("Guardar ZIP",v->exportPack(p));export.setEnabled(!busy);export.setBackground(bg(0xff41445a));
         Button del=button("Eliminar pack",v->checkDelete(p));del.setEnabled(!busy);del.setBackground(bg(0xff73304d));
@@ -193,6 +193,12 @@ public class MainActivity extends Activity {
     }
     void namePack(){if(busy)return;EditText e=new EditText(this);e.setSingleLine();e.setHint("Mi colección");e.setTextColor(WHITE);e.setHintTextColor(MUTED);
         new AlertDialog.Builder(this).setTitle("Nombre del pack").setView(e).setNegativeButton("Cancelar",null).setPositiveButton("Elegir archivos",(d,w)->{String s=e.getText().toString().trim();pendingName=s.isEmpty()?"Mi colección":s.substring(0,Math.min(128,s.length()));Intent in=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);in.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/webp","application/zip","application/x-zip-compressed","application/octet-stream"});startActivityForResult(in,101);}).show();}
+    void soundTests(PackStore.Pack p){
+        if(busy)return;
+        new AlertDialog.Builder(this).setTitle("Pruebas de compatibilidad").setItems(new String[]{"Corregir tiempos de los audios","Probar sonido de referencia FFmpeg"},(d,i)->{
+            busy=true;render();io.execute(()->{String msg;try{PackStore.soundTestCopy(this,p,i==1);msg="Copia de prueba lista. Añadila a WhatsApp; la colección original sigue intacta.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});
+        }).setNegativeButton("Cancelar",null).show();
+    }
     void silentCopy(PackStore.Pack p){
         if(busy)return;new AlertDialog.Builder(this).setTitle("Copia sin sonido").setMessage("Se mantienen los mismos stickers y el pack original con sonido. Sirve para comprobar si WhatsApp acepta las imágenes.").setNegativeButton("Cancelar",null).setPositiveButton("Crear",(d,w)->{busy=true;render();io.execute(()->{String msg;try{PackStore.silentCopy(this,p);msg="Copia sin sonido lista para añadir a WhatsApp.";}catch(Exception e){msg=e.getMessage();}finishTask(msg);});}).show();
     }

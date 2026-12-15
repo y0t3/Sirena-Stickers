@@ -12,7 +12,7 @@ public final class StickerProvider extends ContentProvider {
     static synchronized void beginTrace(String id){tracePack=id;queried=false;soundReads.clear();imageReads.clear();}
     static synchronized void markQuery(String id){if(id.equals(tracePack))queried=true;}
     static synchronized void markRead(String id,String name){if(id.equals(tracePack)){if(name.endsWith(".opus"))soundReads.add(name);else if(name.endsWith(".webp"))imageReads.add(name);}}
-    static synchronized String endTrace(String id){if(id==null||!id.equals(tracePack))return "Lecturas del proveedor no disponibles";String result="Lista solicitada: "+(queried?"sí":"no")+"\nImágenes abiertas: "+imageReads.size()+"\nArchivos de sonido abiertos: "+soundReads.size();tracePack=null;soundReads.clear();imageReads.clear();return result;}
+    static synchronized String endTrace(String id){if(id==null||!id.equals(tracePack))return "Lecturas del proveedor no disponibles";String result="Lista solicitada: "+(queried?"sí":"no")+"\nImágenes abiertas: "+imageReads.size()+"\nArchivos de sonido abiertos: "+soundReads.size()+(soundReads.isEmpty()?"":" ("+String.join(", ",new TreeSet<>(soundReads))+")");tracePack=null;soundReads.clear();imageReads.clear();return result;}
     @Override public boolean onCreate(){return true;}
     @Override public Cursor query(Uri uri,String[] projection,String selection,String[] selectionArgs,String sortOrder){
         List<String> p=uri.getPathSegments();List<PackStore.Pack> packs=PackStore.list(getContext());

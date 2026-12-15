@@ -63,6 +63,16 @@ final class PackStore {
     }
     static int soundCount(Context c,Pack p){int count=0;for(int i=1;i<=p.count();i++)if(new File(dir(c,p.id()),soundName(i)).isFile())count++;return count;}
     static Pack silentCopy(Context c,Pack p)throws Exception{ArrayList<byte[]> images=new ArrayList<>();for(int i=1;i<=p.count();i++)try(InputStream in=new FileInputStream(new File(dir(c,p.id()),String.format(Locale.ROOT,"%02d.webp",i)))){images.add(read(in,MAX_ANIM));}String suffix=" sin sonido";String name=p.name().substring(0,Math.min(p.name().length(),128-suffix.length()))+suffix;return saveItems(c,name,images,null);}
+    static Pack soundTestCopy(Context c,Pack p,boolean reference)throws Exception{
+        ArrayList<byte[]> images=new ArrayList<>(),sounds=new ArrayList<>();byte[] tone=null;
+        if(reference)try(InputStream in=c.getAssets().open("sound-test.opus")){tone=read(in,StickerSound.MAX);StickerSound.validate(tone);}
+        for(int i=1;i<=p.count();i++){
+            try(InputStream in=new FileInputStream(new File(dir(c,p.id()),String.format(Locale.ROOT,"%02d.webp",i)))){images.add(read(in,MAX_ANIM));}
+            sounds.add(reference?(i==1?tone:null):OggTimeline.repair(sound(c,p.id(),i),0));
+        }
+        String suffix=reference?" prueba FFmpeg":" audio corregido";String name=p.name().substring(0,Math.min(p.name().length(),128-suffix.length()))+suffix;
+        return saveItems(c,name,images,null,sounds);
+    }
     static String soundName(int i){return String.format(Locale.ROOT,"%02d.opus",i);}
     static byte[] sound(Context c,String id,int i)throws IOException{File f=new File(dir(c,id),soundName(i));if(!f.isFile())return null;try(InputStream in=new FileInputStream(f)){return read(in,StickerSound.MAX);}}
     static Pack saveItems(Context c,String name,List<byte[]> items,String fixedId)throws Exception{return saveItems(c,name,items,fixedId,Collections.nCopies(items.size(),null));}

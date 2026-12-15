@@ -24,7 +24,7 @@ final class StickerSound {
         if(Build.VERSION.SDK_INT<29)throw new IOException("El audio requiere Android 10 o superior");
         short[] pcm=decode(c,uri,Math.max(0,start),Math.min(9800,Math.max(100,duration)));
         File file=File.createTempFile("sticker-sound-",".opus",c.getCacheDir());
-        try{encode(pcm,file);byte[] data;try(InputStream in=new FileInputStream(file)){data=PackStore.read(in,MAX);}validate(data);return data;}finally{file.delete();}
+        try{encode(pcm,file);byte[] data;try(InputStream in=new FileInputStream(file)){data=PackStore.read(in,MAX);}data=OggTimeline.repair(data,Math.round(pcm.length*1000f/RATE));validate(data);return data;}finally{file.delete();}
     }
     static short[] decode(Context c,Uri uri,int start,int duration)throws Exception{
         MediaExtractor ex=new MediaExtractor();MediaCodec codec=null;boolean started=false;

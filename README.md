@@ -74,3 +74,6 @@ Selector explícito de WhatsApp normal/Business si ambos están instalados, info
 
 ## v0.9.2 — Firma permanente
 Las compilaciones oficiales de GitHub requieren el secreto `STICKERLAB_SIGNING_BUNDLE` con el almacén PKCS12 y sus credenciales. No se publica la clave. El workflow rechaza la falta del secreto y verifica el certificado SHA-256 antes de subir la APK. Conservar un respaldo privado de la clave; la transición inicial desde una firma temporal requiere reinstalación. Las siguientes actualizaciones deben mantener el certificado, identificador y un versionCode no inferior. Sin cambios funcionales.
+
+## v0.9.3 — Compatibilidad de audio Ogg
+Reconstrucción de páginas Ogg desde las duraciones reales de los paquetes Opus, con secuencias y CRC calculados nuevamente. Se aplica a nuevos sonidos. En packs existentes, Pruebas de sonido permite crear una copia reconstruida o una copia con tono de referencia FFmpeg en el primer sticker, sin tocar el original. CI comprueba igualdad de PCM decodificado en una muestra de control y la firma permanente. Pendiente confirmar aceptación por WhatsApp.

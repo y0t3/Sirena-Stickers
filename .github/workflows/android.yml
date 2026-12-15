@@ -51,6 +51,16 @@ jobs:
               env.write(f"SIRENA_KEY_PASSWORD={password}\n")
               env.write(f"SIRENA_KEY_ALIAS={alias}\n")
           PY
+      - name: Crear sonido de control y verificar reconstrucción Ogg
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
+          mkdir -p app/src/main/assets "$RUNNER_TEMP/ogg-check"
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'sine=frequency=660:sample_rate=48000:duration=0.7' -ac 1 -af 'aresample=48000:async=1:first_pts=0' -c:a libopus -b:a 32k -map_metadata -1 app/src/main/assets/sound-test.opus
+          javac -d "$RUNNER_TEMP/ogg-check" app/src/main/java/com/sirena/stickers/OggTimeline.java tests/OggTimelineTest.java
+          java -cp "$RUNNER_TEMP/ogg-check" com.sirena.stickers.OggTimelineTest app/src/main/assets/sound-test.opus "$RUNNER_TEMP/ogg-check/repaired.opus"
+          ffmpeg -v error -y -i app/src/main/assets/sound-test.opus -f s16le "$RUNNER_TEMP/ogg-check/before.pcm"
+          ffmpeg -v error -y -i "$RUNNER_TEMP/ogg-check/repaired.opus" -f s16le "$RUNNER_TEMP/ogg-check/after.pcm"
+          cmp "$RUNNER_TEMP/ogg-check/before.pcm" "$RUNNER_TEMP/ogg-check/after.pcm"
       - name: Compilar APK y validar código
         run: gradle --no-daemon :app:assembleDebug :app:lintDebug
       - name: Verificar certificado de la APK
@@ -68,11 +78,11 @@ jobs:
         if: failure()
         run: |
           find app/build -name 'lint-results-debug.txt' -exec cat {} \; 2>/dev/null || true
-      - run: cp app/build/outputs/apk/debug/app-debug.apk StickerLab-0.9.2.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk StickerLab-0.9.3.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: StickerLab-0.9.2
-          path: StickerLab-0.9.2.apk
+          name: StickerLab-0.9.3
+          path: StickerLab-0.9.3.apk
       - name: Limpiar archivo de firma
         if: always()
         run: rm -f "$RUNNER_TEMP/stickerlab.p12"
