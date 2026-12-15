@@ -3,11 +3,12 @@ import android.graphics.*;
 import java.util.*;
 
 final class StickerText {
-    record Options(String phrase,int style,int position,int size){}
+    record Options(String phrase,int style,int position,int size,float x,float y){Options(String phrase,int style,int position,int size){this(phrase,style,position,size,Float.NaN,Float.NaN);}}
     static final String[] STYLES={"Rosa + violeta","Violeta","Fucsia","Dorado","Blanco con borde negro","Negro","Amarillo","Rojo","Azul","Verde"};
     static final int[][] COLORS={{0xffffd3fa,0xfff13caa,0xff8423c8,0xff3e125f},{0xfff2deff,0xffad6aff,0xff7939d5,0xff351157},{0xfffff1ff,0xffff76bd,0xffd72783,0xff69194b},{0xfffff6d4,0xffffcb66,0xffee923c,0xff61351e},{0xffffffff,0xffffffff,0xffffffff,0xff111111},{0xff111111,0xff111111,0xff111111,0xffffffff},{0xfffff278,0xffffdf38,0xffffdf38,0xff161616},{0xffff8989,0xffe42e2e,0xffa91010,0xff222222},{0xffb2dbff,0xff3992ff,0xff1855b7,0xff142940},{0xffc9ff98,0xff62dd47,0xff279b35,0xff173a24}};
     static void apply(List<Workshop.Frame> frames,Options opt){
         if(opt.phrase().trim().isEmpty())return;
+        if(Float.isFinite(opt.x())&&Float.isFinite(opt.y())){for(Workshop.Frame frame:frames)VisualLayout.text(new Canvas(frame.image()),opt.phrase(),opt.style(),opt.size(),opt.x(),opt.y());return;}
         String phrase=opt.phrase().trim();
         if(phrase.length()>140)phrase=phrase.substring(0,140);
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);

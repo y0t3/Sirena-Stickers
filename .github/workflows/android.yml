@@ -78,11 +78,11 @@ jobs:
         if: failure()
         run: |
           find app/build -name 'lint-results-debug.txt' -exec cat {} \; 2>/dev/null || true
-      - run: cp app/build/outputs/apk/debug/app-debug.apk StickerLab-1.0.0.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Y0Sticker-1.1.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: StickerLab-1.0.0
-          path: StickerLab-1.0.0.apk
+          name: Y0Sticker-1.1.0
+          path: Y0Sticker-1.1.0.apk
       - name: Limpiar archivo de firma
         if: always()
         run: rm -f "$RUNNER_TEMP/stickerlab.p12"

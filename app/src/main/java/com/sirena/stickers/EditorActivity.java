@@ -31,6 +31,8 @@ public final class EditorActivity extends Activity {
     final ArrayList<Timeline.Cue> cues=new ArrayList<>();Timeline.Mask mask;LinearLayout cueList;SeekBar cursor;TextView cursorLabel,activeLabel,maskLabel;Spinner coverStyle,coverScope;Button chooseMaskCue;Timeline.Cue linkedCue;TimelineView timeline;boolean selectingMask,hasAnimatedSource;float maskX,maskY;int seekRevision;
     MediaPlayer sourcePlayer;boolean sourceSeeking,sourcePlayRequested,sourcePlaybackActive;int pendingSeek=-1,trimSeek=-1;TextView sourcePosition;boolean editorVisible;
     SeekBar audioStart,audioLength,audioDelay,audioVolume;TextView audioStartLabel,audioLengthLabel,audioDelayLabel,audioVolumeLabel;LinearLayout audioControls;File recordedFile;MediaRecorder recorder;File recordingTemp;AlertDialog recordingDialog;boolean recording;int audioInfoToken;
+    VisualCanvas visual;Bitmap visualFrame,cutout;float visualZoom=1,visualX=.5f,visualY=.5f,textX=.5f,textY=Float.NaN;float[] contour;int visualMode=0,visualTime=0,requestedVisual=-1;boolean frameBusy,cutting;long lastFrameAt;TextView visualInfo;Button photoCut,photoSmart,photoRestore;final ExecutorService frames=Executors.newSingleThreadExecutor();final ArrayDeque<VisualState> undoVisual=new ArrayDeque<>(),redoVisual=new ArrayDeque<>();
+    record VisualState(float zoom,float x,float y,float tx,float ty,int textSize,float[] contour,Bitmap photo,ArrayList<Timeline.Cue> cues,int linked){}
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     TextView label(String s,int sz,int color){TextView t=new TextView(this);t.setText(s);Brand.type(t,sz,sz>=19);t.setTextColor(color);return t;}
     GradientDrawable rounded(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(12));return d;}
@@ -60,11 +62,19 @@ public final class EditorActivity extends Activity {
         LinearLayout fine=new LinearLayout(this);Button minus=btn("− 0,1 s",v->nudge(-100));Button plus=btn("+ 0,1 s",v->nudge(100));fine.addView(minus,new LinearLayout.LayoutParams(0,dp(44),1));LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(0,dp(44),1);fp.setMarginStart(dp(6));fine.addView(plus,fp);trim.addView(label("Ajustar inicio",12,MUTED));trim.addView(fine);
         LinearLayout fineEnd=new LinearLayout(this);Button endMinus=btn("− 0,1 s",v->nudgeEnd(-100)),endPlus=btn("+ 0,1 s",v->nudgeEnd(100));fineEnd.addView(endMinus,new LinearLayout.LayoutParams(0,dp(44),1));LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,dp(44),1);ep.setMarginStart(dp(6));fineEnd.addView(endPlus,ep);trim.addView(label("Ajustar fin",12,MUTED));trim.addView(fineEnd);
         trim.addView(label("Mové Inicio o Fin para ver ese instante del original. Reproducir tramo muestra únicamente lo seleccionado (hasta 6 segundos).",12,MUTED));
-        LinearLayout options=panel(root,"2. Encuadre y texto");
+        LinearLayout options=panel(root,"2. Lienzo y texto");
+        visualInfo=label("Área final · 512 × 512",14,Brand.CYAN);options.addView(visualInfo);
+        visual=new VisualCanvas();options.addView(visual,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout modes=new LinearLayout(this);Button move=btn("Imagen",v->{visualMode=0;visual.invalidate();visualInfo.setText("Arrastrá o pellizcá la imagen · 512 × 512");}),words=btn("Texto",v->{visualMode=1;visual.invalidate();visualInfo.setText("Arrastrá o pellizcá el texto seleccionado");});modes.addView(move,new LinearLayout.LayoutParams(0,dp(46),1));LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,dp(46),1);mp.setMarginStart(dp(6));modes.addView(words,mp);options.addView(modes);space(options,5);
+        LinearLayout history=new LinearLayout(this);Button backStep=btn("↶ Deshacer",v->undoGesture(false)),forwardStep=btn("↷ Rehacer",v->undoGesture(true)),reset=btn("Centrar",v->{rememberGesture();visualZoom=1;visualX=visualY=.5f;invalidatePreview();});for(Button q:new Button[]{backStep,forwardStep,reset}){LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,dp(44),1);hp.setMargins(dp(2),0,dp(2),0);history.addView(q,hp);}options.addView(history);space(options,6);
+        photoCut=btn("Recorte libre · dibujar contorno",v->{if(ready&&!hasAnimatedSource&&!isVideo){visualMode=2;visualInfo.setText("Rodeá con el dedo lo que querés conservar");visual.invalidate();}});
+        photoSmart=btn("Recorte inteligente · quitar fondo",v->smartCut());
+        photoRestore=btn("Restaurar foto completa",v->{rememberGesture();cutout=null;contour=null;visualMode=0;invalidatePreview();});
+        for(Button q:new Button[]{photoCut,photoSmart,photoRestore}){button(options,q);q.setVisibility(View.GONE);}
+
         framing=choices(options,"Formato",new String[]{"Completo (sin cortar)","Cuadrado (llenar sticker)"});
-        options.addView(label("Zoom / acercar",13,MUTED));zoom=new SeekBar(this);zoom.setMax(200);options.addView(zoom);
-        options.addView(label("Posición horizontal del recorte",13,MUTED));cropX=new SeekBar(this);cropX.setMax(100);cropX.setProgress(50);options.addView(cropX);
-        options.addView(label("Posición vertical del recorte",13,MUTED));cropY=new SeekBar(this);cropY.setMax(100);cropY.setProgress(50);options.addView(cropY);
+        options.addView(label("Pellizcá la imagen para acercar o alejar; arrastrala dentro del borde turquesa.",12,MUTED));
+        zoom=new SeekBar(this);zoom.setMax(200);cropX=new SeekBar(this);cropX.setMax(100);cropX.setProgress(50);cropY=new SeekBar(this);cropY.setMax(100);cropY.setProgress(50);
         speed=choices(options,"Velocidad final",new String[]{"0,75×","Normal · 1×","1,25×","1,5×","2×"});speed.setSelection(1);
         imageMotion=choices(options,"Animar una imagen fija",new String[]{"Sin movimiento","Rebote","Pulso","Temblor","Giro suave"});
         name=field(options,"Nombre para guardar",getIntent().getStringExtra("name")==null?"":getIntent().getStringExtra("name"),128,false);
@@ -72,10 +82,10 @@ public final class EditorActivity extends Activity {
         options.addView(label("Texto opcional",14,MUTED));
         phrase=field(options,"Escribí el diálogo o una frase…", "",140,true);
         style=choices(options,"Estilo de texto",StickerText.STYLES);style.setSelection(4);
-        position=choices(options,"Ubicación",new String[]{"Arriba (separado)","Centro (sobre imagen)","Abajo (separado)","Subtítulo sobre imagen"});position.setSelection(3);
+        position=choices(options,"Ubicación",new String[]{"Arriba","Centro","Abajo","Subtítulo"});position.setSelection(3);
         sizeLabel=label("Tamaño del texto: 64",14,WHITE);options.addView(sizeLabel);
         size=new SeekBar(this);size.setMax(68);size.setProgress(36);options.addView(size);
-        options.addView(label("El encuadre se aplica al resultado. Subtítulo se superpone en la parte baja; las otras posiciones pueden reservar espacio.",12,MUTED));
+        options.addView(label("La posición es libre: elegí Texto y arrastralo sobre el lienzo. Las ubicaciones son puntos de partida.",12,MUTED));
         LinearLayout dialogue=panel(root,"3. Diálogo por momentos");
         dialogue.addView(label("Cada frase aparece y desaparece en su intervalo. Si agregás frases acá, se usa este diálogo en lugar del texto fijo.",13,MUTED));
         cursorLabel=label("Posición: 0,00 s",14,WHITE);dialogue.addView(cursorLabel);
@@ -134,7 +144,8 @@ public final class EditorActivity extends Activity {
         green.setOnCheckedChangeListener((b,c)->invalidatePreview());
         phrase.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int z){}public void onTextChanged(CharSequence s,int a,int before,int count){invalidatePreview();}public void afterTextChanged(Editable e){}});
         AdapterView.OnItemSelectedListener sel=new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){invalidatePreview();}public void onNothingSelected(AdapterView<?> p){}};
-        for(Spinner spinner:new Spinner[]{style,position,framing,speed,imageMotion})spinner.setOnItemSelectedListener(sel);
+        for(Spinner spinner:new Spinner[]{style,framing,speed,imageMotion})spinner.setOnItemSelectedListener(sel);
+        position.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){textX=.5f;textY=VisualLayout.defaultY(i);invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
         speed.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){refreshTimeline();refreshAudio();invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
         imageMotion.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){refreshTimeline();refreshAudio();invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
         coverScope.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){refreshMaskLabel();if(mask!=null)invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
@@ -153,7 +164,7 @@ public final class EditorActivity extends Activity {
             if(image){
                 int duration=0;if(webp){try(InputStream in=getContentResolver().openInputStream(uri)){duration=Workshop.webpDuration(PackStore.read(in,20*1024*1024));}}if(gif){try(InputStream in=getContentResolver().openInputStream(uri)){byte[] b=PackStore.read(in,20*1024*1024);Movie m=Movie.decodeByteArray(b,0,b.length);if(m!=null)duration=m.duration();}}
                 Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(getContentResolver(),uri),(dec,info,src)->{int w=info.getSize().getWidth(),hh=info.getSize().getHeight();float q=Math.min(1f,512f/Math.max(w,hh));dec.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(hh*q)));});
-                final int dur=duration;runOnUiThread(()->{if(isDestroyed())return;sourceDrawable=d;sourceImage.setImageDrawable(d);if(d instanceof AnimatedImageDrawable a)a.start();if(dur>=200){hasAnimatedSource=true;configureTrim(dur);span.setProgress(Math.max(0,Math.min(6000,dur)-200));updateTrim(false);}sourceLabel.setText(gif?"GIF animado":webp?"WebP · "+(dur>0?seconds(dur)+" s":"imagen fija"):"Imagen");ready=true;preview.setEnabled(true);});
+                final int dur=duration;Bitmap first=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),(dec,info,src)->{dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int w=info.getSize().getWidth(),hh=info.getSize().getHeight();float q=Math.min(1f,512f/Math.max(w,hh));dec.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(hh*q)));});runOnUiThread(()->{if(isDestroyed())return;sourceDrawable=d;sourceImage.setImageDrawable(d);if(d instanceof AnimatedImageDrawable a)a.start();if(dur>=200){hasAnimatedSource=true;configureTrim(dur);span.setProgress(Math.max(0,Math.min(6000,dur)-200));updateTrim(false);}sourceLabel.setText(gif?"GIF animado":webp?"WebP · "+(dur>0?seconds(dur)+" s":"imagen fija"):"Imagen");ready=true;preview.setEnabled(true);setVisualFrame(first,0);for(Button q:new Button[]{photoCut,photoSmart,photoRestore})q.setVisibility(dur<200?View.VISIBLE:View.GONE);});
             }else{
                 runOnUiThread(()->{if(isDestroyed())return;isVideo=true;sourceImage.setVisibility(View.GONE);video.setVisibility(View.VISIBLE);play.setVisibility(View.VISIBLE);play.setEnabled(false);
                     video.setOnPreparedListener(mp->{sourcePlayer=mp;sourceSeeking=false;pendingSeek=-1;sourcePlaybackActive=false;sourcePlayRequested=false;mp.setOnSeekCompleteListener(this::sourceSeekComplete);mp.setVolume(1,1);int d=video.getDuration();if(d<200){sourceLabel.setText("Video demasiado corto");return;}hasAnimatedSource=true;if(total==0)configureTrim(d);ready=true;preview.setEnabled(true);play.setEnabled(true);sourceLabel.setText("Video · "+seconds(d)+" s");showSourceAt(start.getProgress());});
@@ -172,19 +183,19 @@ public final class EditorActivity extends Activity {
     final Runnable trimScrub=()->{if(trimSeek>=0)showSourceAt(trimSeek);};
     void queueTrimSeek(int ms){if(!ready)return;trimSeek=ms;handler.removeCallbacks(trimScrub);handler.postDelayed(trimScrub,70);}
     void pauseSource(){sourcePlaybackActive=false;sourcePlayRequested=false;handler.removeCallbacks(stopAtEnd);if(isVideo&&video.isPlaying())video.pause();if(play!=null)play.setText("Reproducir tramo");}
-    void showSourceAt(int ms){if(!ready||total<200)return;pauseSource();ms=Math.max(0,Math.min(total-1,ms));sourcePosition.setText("Viendo original: "+precise(ms)+" s");if(isVideo)requestSourceSeek(ms,false);else if(hasAnimatedSource)seekImageAt(ms);}
+    void showSourceAt(int ms){if(!ready||total<200)return;pauseSource();ms=Math.max(0,Math.min(total-1,ms));sourcePosition.setText("Viendo original: "+precise(ms)+" s");if(isVideo){requestSourceSeek(ms,false);requestVisualFrame(ms);}else if(hasAnimatedSource)seekImageAt(ms);}
     void requestSourceSeek(int ms,boolean playAfter){
         if(sourcePlayer==null)return;pendingSeek=Math.max(0,Math.min(total-1,ms));sourcePlayRequested=playAfter;if(!sourceSeeking)dispatchSourceSeek();
     }
     void dispatchSourceSeek(){if(sourcePlayer==null||pendingSeek<0)return;int target=pendingSeek;pendingSeek=-1;sourceSeeking=true;try{sourcePlayer.seekTo(target,MediaPlayer.SEEK_CLOSEST);}catch(Exception ex){sourceSeeking=false;sourcePlayRequested=false;sourcePlaybackActive=false;play.setText("Reproducir tramo");sourcePosition.setText("No se pudo mostrar ese instante del video");}}
     void sourceSeekComplete(MediaPlayer mp){if(mp!=sourcePlayer||isDestroyed())return;sourceSeeking=false;if(pendingSeek>=0){dispatchSourceSeek();return;}if(sourcePlayRequested&&editorVisible){sourcePlayRequested=false;sourcePlaybackActive=true;video.start();play.setText("Pausar");handler.removeCallbacks(stopAtEnd);handler.postDelayed(stopAtEnd,30);}else{sourcePlayRequested=false;}}
-    final Runnable stopAtEnd=new Runnable(){public void run(){if(!sourcePlaybackActive||!editorVisible||!isVideo)return;int at=video.getCurrentPosition();sourcePosition.setText("Viendo original: "+precise(at)+" s");if(at>=trimEnd()-15){showSourceAt(trimEnd()-1);}else handler.postDelayed(this,30);}};
+    final Runnable stopAtEnd=new Runnable(){public void run(){if(!sourcePlaybackActive||!editorVisible||!isVideo)return;int at=video.getCurrentPosition();sourcePosition.setText("Viendo original: "+precise(at)+" s");if(android.os.SystemClock.uptimeMillis()-lastFrameAt>180){lastFrameAt=android.os.SystemClock.uptimeMillis();requestVisualFrame(at);}if(at>=trimEnd()-15){showSourceAt(trimEnd()-1);}else handler.postDelayed(this,30);}};
     void playSource(){if(!ready||!isVideo||working)return;handler.removeCallbacks(trimScrub);stopSound();if(sourcePlaybackActive||sourcePlayRequested||video.isPlaying()){pauseSource();return;}sourcePosition.setText("Desde "+precise(start.getProgress())+" s");play.setText("Pausar");requestSourceSeek(start.getProgress(),true);}
-    void invalidatePreview(){selectingMask=false;revision++;result=null;resultSound=null;stopSound();if(listenSound!=null)listenSound.setEnabled(false);if(save!=null)save.setEnabled(false);if(resultDrawable instanceof AnimatedImageDrawable a)a.stop();if(output!=null)output.setImageDrawable(null);resultDrawable=null;if(status!=null)status.setText("Generá la vista previa para comprobar los cambios.");}
+    void invalidatePreview(){if(visual!=null)visual.invalidate();selectingMask=false;revision++;result=null;resultSound=null;stopSound();if(listenSound!=null)listenSound.setEnabled(false);if(save!=null)save.setEnabled(false);if(resultDrawable instanceof AnimatedImageDrawable a)a.stop();if(output!=null)output.setImageDrawable(null);resultDrawable=null;if(status!=null)status.setText("Generá la vista previa para comprobar los cambios.");}
     float speedValue(){return new float[]{.75f,1,1.25f,1.5f,2}[speed.getSelectedItemPosition()];}
     int finalDuration(){return Math.max(100,Math.round((total>=200?span.getProgress()+200:imageMotion.getSelectedItemPosition()!=0?2000:100)/speedValue()));}
     String precise(int ms){return String.format(Locale.forLanguageTag("es-AR"),"%.2f",ms/1000f);}
-    void refreshCursor(){if(cursor==null)return;int ms=cursor.getProgress();cursorLabel.setText("Posición: "+precise(ms)+" s / "+precise(finalDuration())+" s");int i=Timeline.active(cues,ms==finalDuration()?Math.max(0,ms-1):ms);activeLabel.setText(i<0?"Sin texto":cues.get(i).text());timeline.invalidate();}
+    void refreshCursor(){if(cursor==null)return;int ms=cursor.getProgress();cursorLabel.setText("Posición: "+precise(ms)+" s / "+precise(finalDuration())+" s");int i=Timeline.active(cues,ms==finalDuration()?Math.max(0,ms-1):ms);activeLabel.setText(i<0?"Sin texto":cues.get(i).text());timeline.invalidate();if(visual!=null)visual.invalidate();}
     void refreshTimeline(){if(cursor==null)return;cursor.setMax(finalDuration());refreshCursor();renderCues();refreshMaskLabel();}
     void renderCues(){if(cueList==null)return;cueList.removeAllViews();for(int i=0;i<cues.size();i++){final int index=i;Timeline.Cue c=cues.get(i);String suffix=c.end()>finalDuration()?" · excede el tramo":"";button(cueList,btn(c.text()+" · "+precise(c.start())+"–"+precise(c.end())+" s"+suffix,v->editCue(index)));}timeline.invalidate();}
     void seekSource(){
@@ -195,8 +206,8 @@ public final class EditorActivity extends Activity {
         if(!hasAnimatedSource)return;final int token=++seekRevision;
         if(sourceDrawable instanceof AnimatedImageDrawable a)a.stop();
         worker.execute(()->{Workshop.Clip clip=null;try{byte[] bytes;try(InputStream in=getContentResolver().openInputStream(uri)){bytes=PackStore.read(in,20*1024*1024);}
-            if(Workshop.tag(bytes,0,"GIF8")){Movie movie=Movie.decodeByteArray(bytes,0,bytes.length);if(movie==null)return;float s=Math.min(1,512f/Math.max(movie.width(),movie.height()));Bitmap b=Bitmap.createBitmap(Math.max(1,Math.round(movie.width()*s)),Math.max(1,Math.round(movie.height()*s)),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(s,s);movie.setTime(ms);movie.draw(c,0,0);runOnUiThread(()->{if(!isDestroyed()&&token==seekRevision)sourceImage.setImageBitmap(b);else b.recycle();});}
-            else{clip=Workshop.webp(bytes,ms,100);Bitmap b=clip.frames().get(0).image().copy(Bitmap.Config.ARGB_8888,false);runOnUiThread(()->{if(!isDestroyed()&&token==seekRevision)sourceImage.setImageBitmap(b);else b.recycle();});}
+            if(Workshop.tag(bytes,0,"GIF8")){Movie movie=Movie.decodeByteArray(bytes,0,bytes.length);if(movie==null)return;float s=Math.min(1,512f/Math.max(movie.width(),movie.height()));Bitmap b=Bitmap.createBitmap(Math.max(1,Math.round(movie.width()*s)),Math.max(1,Math.round(movie.height()*s)),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(s,s);movie.setTime(ms);movie.draw(c,0,0);runOnUiThread(()->{if(!isDestroyed()&&token==seekRevision){sourceImage.setImageBitmap(b);setVisualFrame(b,ms);}else b.recycle();});}
+            else{clip=Workshop.webp(bytes,ms,100);Bitmap b=clip.frames().get(0).image().copy(Bitmap.Config.ARGB_8888,false);runOnUiThread(()->{if(!isDestroyed()&&token==seekRevision){sourceImage.setImageBitmap(b);setVisualFrame(b,ms);}else b.recycle();});}
         }catch(Exception ignored){}finally{Workshop.release(clip);}});
     }
     void refreshMaskLabel(){
@@ -233,7 +244,7 @@ public final class EditorActivity extends Activity {
             String text=words.getText().toString().trim();int a=from.getProgress(),z=to.getProgress();if(text.isEmpty()){words.setError("Escribí la frase");return;}if(z-a<Math.min(100,max)){words.setError("El final debe ser posterior al inicio");return;}
             for(int i=0;i<cues.size();i++)if(i!=index&&a<cues.get(i).end()&&z>cues.get(i).start()){words.setError("El intervalo coincide con otra frase");return;}
             if(index<0&&cues.size()>=20){words.setError("Máximo 20 frases");return;}
-            Timeline.Cue cue=new Timeline.Cue(a,z,text,color.getSelectedItemPosition(),where.getSelectedItemPosition(),28+sz.getProgress());if(index<0){cues.add(cue);if(cues.size()==1&&mask==null){linkedCue=cue;coverScope.setSelection(2);}}else{if(old==linkedCue)linkedCue=cue;cues.set(index,cue);}cues.sort(Comparator.comparingInt(Timeline.Cue::start));refreshTimeline();invalidatePreview();dialog.dismiss();
+            Timeline.Cue cue=new Timeline.Cue(a,z,text,color.getSelectedItemPosition(),where.getSelectedItemPosition(),28+sz.getProgress(),old!=null&&old.position()==where.getSelectedItemPosition()?old.x():.5f,old!=null&&old.position()==where.getSelectedItemPosition()?old.y():VisualLayout.defaultY(where.getSelectedItemPosition()));if(index<0){cues.add(cue);if(cues.size()==1&&mask==null){linkedCue=cue;coverScope.setSelection(2);}}else{if(old==linkedCue)linkedCue=cue;cues.set(index,cue);}cues.sort(Comparator.comparingInt(Timeline.Cue::start));cursor.setProgress(a);seekSource();visualMode=1;refreshTimeline();invalidatePreview();dialog.dismiss();
         }));dialog.show();
     }
     final class TimelineView extends View{
@@ -258,9 +269,9 @@ public final class EditorActivity extends Activity {
     void generate(){
         if(!ready||working)return;final int scope=coverScope.getSelectedItemPosition(),selected=cues.indexOf(linkedCue);if(mask!=null&&((scope==1&&cues.isEmpty())||(scope==2&&selected<0))){status.setText("Elegí una frase para sincronizar el parche, o Todo el sticker.");return;}for(Timeline.Cue cue:cues)if(cue.end()>finalDuration()){status.setText("Hay frases fuera del tramo. Ajustá sus tiempos.");return;}final int rev=revision;final int offset=total>=200?start.getProgress():0,duration=total>=200?span.getProgress()+200:2500;
         final int sound=soundMode.getSelectedItemPosition();final Uri soundUri=sound==1?uri:audioUri;if(sound==1&&!isVideo){status.setText("Para conservar audio original elegí un video.");return;}if(sound==2&&soundUri==null){status.setText("Elegí un archivo, grabación o efecto.");return;}final int soundStart=sound==1?offset:audioStart.getProgress()*100,soundDelay=audioDelay.getProgress()*100,soundLength=audioLength.getProgress()==98?9800:Math.max(1,audioLength.getProgress())*100,soundVolume=audioVolume.getProgress();
-        final ArrayList<Timeline.Cue> dialogue=new ArrayList<>(cues);final Timeline.Mask patch=mask;final boolean remove=green.isChecked();
-        final Workshop.Edit edit=new Workshop.Edit(framing.getSelectedItemPosition()==1,1+zoom.getProgress()/100f,cropX.getProgress()/100f,cropY.getProgress()/100f,new float[]{.75f,1f,1.25f,1.5f,2f}[speed.getSelectedItemPosition()],imageMotion.getSelectedItemPosition());
-        final StickerText.Options opt=new StickerText.Options(phrase.getText().toString(),style.getSelectedItemPosition(),position.getSelectedItemPosition(),28+size.getProgress());
+        final ArrayList<Timeline.Cue> dialogue=new ArrayList<>();for(Timeline.Cue cue:cues)dialogue.add(new Timeline.Cue(cue.start(),cue.end(),cue.text(),cue.style(),cue.position(),cue.size(),Float.isFinite(cue.x())?cue.x():.5f,Float.isFinite(cue.y())?cue.y():VisualLayout.defaultY(cue.position())));final Timeline.Mask patch=mask;final boolean remove=green.isChecked();
+        final Workshop.Edit edit=new Workshop.Edit(framing.getSelectedItemPosition()==1,1+zoom.getProgress()/100f,cropX.getProgress()/100f,cropY.getProgress()/100f,new float[]{.75f,1f,1.25f,1.5f,2f}[speed.getSelectedItemPosition()],imageMotion.getSelectedItemPosition(),visualSpec());
+        final StickerText.Options opt=new StickerText.Options(phrase.getText().toString(),style.getSelectedItemPosition(),position.getSelectedItemPosition(),28+size.getProgress(),textX,Float.isFinite(textY)?textY:VisualLayout.defaultY(position.getSelectedItemPosition()));
         working=true;preview.setEnabled(false);save.setEnabled(false);status.setText("Procesando vista previa…");
         pauseSource();stopSound();
         worker.execute(()->{try{
@@ -280,7 +291,61 @@ public final class EditorActivity extends Activity {
     }
     @Override protected void onPause(){super.onPause();editorVisible=false;finishRecording(false);stopSound();handler.removeCallbacks(trimScrub);pauseSource();if(sourceDrawable instanceof AnimatedImageDrawable a)a.stop();if(resultDrawable instanceof AnimatedImageDrawable a)a.stop();}
     @Override protected void onResume(){super.onResume();editorVisible=true;if(sourceDrawable instanceof AnimatedImageDrawable a)a.start();if(resultDrawable instanceof AnimatedImageDrawable a)a.start();}
-    @Override protected void onDestroy(){finishRecording(false);if(recordedFile!=null)recordedFile.delete();sourcePlayer=null;stopSound();handler.removeCallbacksAndMessages(null);if(video!=null)video.stopPlayback();if(sourceDrawable instanceof AnimatedImageDrawable a)a.stop();if(resultDrawable instanceof AnimatedImageDrawable a)a.stop();worker.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){finishRecording(false);if(recordedFile!=null)recordedFile.delete();sourcePlayer=null;frames.shutdownNow();stopSound();handler.removeCallbacksAndMessages(null);if(video!=null)video.stopPlayback();if(sourceDrawable instanceof AnimatedImageDrawable a)a.stop();if(resultDrawable instanceof AnimatedImageDrawable a)a.stop();worker.shutdownNow();super.onDestroy();}
+    VisualLayout.Spec visualSpec(){return new VisualLayout.Spec(framing!=null&&framing.getSelectedItemPosition()==1,visualZoom,visualX,visualY,contour==null?null:contour.clone(),cutout);}
+    void setVisualFrame(Bitmap bitmap,int ms){if(bitmap==null||isDestroyed())return;visualFrame=bitmap;visualTime=ms;if(visual!=null)visual.invalidate();}
+    void requestVisualFrame(int ms){requestedVisual=ms;if(!frameBusy)nextVisualFrame();}
+    void nextVisualFrame(){if(requestedVisual<0||isDestroyed())return;final int ms=requestedVisual;requestedVisual=-1;frameBusy=true;frames.execute(()->{Bitmap image=null;MediaMetadataRetriever m=new MediaMetadataRetriever();try{m.setDataSource(this,uri);image=m.getScaledFrameAtTime(ms*1000L,MediaMetadataRetriever.OPTION_CLOSEST,512,512);}catch(Exception ignored){}finally{try{m.release();}catch(Exception ignored){}}final Bitmap frame=image;runOnUiThread(()->{frameBusy=false;if(isDestroyed()){if(frame!=null)frame.recycle();return;}if(frame!=null)setVisualFrame(frame,ms);if(requestedVisual>=0)nextVisualFrame();});});}
+    VisualState visualState(){return new VisualState(visualZoom,visualX,visualY,textX,textY,size.getProgress(),contour==null?null:contour.clone(),cutout,new ArrayList<>(cues),cues.indexOf(linkedCue));}
+    void rememberGesture(){if(size==null)return;undoVisual.push(visualState());while(undoVisual.size()>15)undoVisual.removeLast();redoVisual.clear();}
+    void undoGesture(boolean redo){if(working)return;ArrayDeque<VisualState> from=redo?redoVisual:undoVisual,to=redo?undoVisual:redoVisual;if(from.isEmpty())return;to.push(visualState());VisualState s=from.pop();visualZoom=s.zoom();visualX=s.x();visualY=s.y();textX=s.tx();textY=s.ty();size.setProgress(s.textSize());sizeLabel.setText("Tamaño del texto: "+(28+s.textSize()));contour=s.contour();cutout=s.photo();cues.clear();cues.addAll(s.cues());linkedCue=s.linked()<0?null:cues.get(s.linked());refreshTimeline();invalidatePreview();}
+    int visualCue(){if(cues.isEmpty())return -1;int at=total>=200?Math.round((visualTime-start.getProgress())/speedValue()):0;return Timeline.active(cues,Math.max(0,Math.min(finalDuration()-1,at)));}
+    void smartCut(){if(!ready||working||cutting||isVideo||hasAnimatedSource||visualFrame==null)return;
+        cutting=true;photoSmart.setEnabled(false);visualInfo.setText("Separando figura del fondo…");
+        final Bitmap input=visualFrame;
+        com.google.mlkit.vision.segmentation.subject.SubjectSegmenter engine=com.google.mlkit.vision.segmentation.subject.SubjectSegmentation.getClient(new com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions.Builder().enableForegroundBitmap().build());
+        engine.process(com.google.mlkit.vision.common.InputImage.fromBitmap(input,0)).addOnSuccessListener(this,r->{if(isDestroyed())return;Bitmap fg=r.getForegroundBitmap();if(fg==null||Workshop.bounds(fg).isEmpty()){visualInfo.setText("Todavía no hay resultado. El modelo puede estar descargándose; probá de nuevo.");return;}rememberGesture();cutout=fg;contour=null;visualMode=0;visualInfo.setText("Fondo separado · ajustá la figura");invalidatePreview();}).addOnFailureListener(this,ex->visualInfo.setText("No se pudo separar el fondo. Revisá Google Play Services o probá el recorte libre.")).addOnCompleteListener(task->{engine.close();cutting=false;if(!isDestroyed())photoSmart.setEnabled(true);});
+    }
+    final class VisualCanvas extends View {
+        final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);float lastX,lastY,dist;int activeCue=-1;ArrayList<Float> path=new ArrayList<>();Bitmap keyedCache,keyedSource;boolean gesture;
+        VisualCanvas(){super(EditorActivity.this);setContentDescription("Lienzo de sticker de 512 por 512");setFocusable(true);}
+        @Override protected void onMeasure(int w,int h){int width=MeasureSpec.getSize(w);setMeasuredDimension(width,width);}
+        @Override protected void onDraw(Canvas c){super.onDraw(c);float side=getWidth();if(side<=0)return;c.save();c.scale(side/512,side/512);
+            for(int y=0;y<512;y+=32)for(int x=0;x<512;x+=32){paint.setColor((((x+y)/32)&1)==0?0xff3c2c4c:0xff2a1e38);paint.setStyle(Paint.Style.FILL);c.drawRect(x,y,x+32,y+32,paint);}
+            Bitmap b=cutout!=null?cutout:visualFrame;VisualLayout.Spec spec=visualSpec();
+            if(b!=null){if(green!=null&&green.isChecked()){if(keyedSource!=b){if(keyedCache!=null)keyedCache.recycle();keyedCache=Workshop.keyed(b,true);keyedSource=b;}b=keyedCache;}
+                VisualLayout.image(c,b,new VisualLayout.Spec(spec.square(),spec.zoom(),spec.x(),spec.y(),spec.contour(),null));}
+            int index=visualCue();
+            if(mask!=null&&Timeline.shouldCover(mask,coverScope.getSelectedItemPosition(),cues.indexOf(linkedCue),index)){paint.setColor(mask.mode()==1?Color.WHITE:mask.mode()==0?Color.BLACK:0xff3c2c4c);c.drawRect(mask.left()*512,mask.top()*512,mask.right()*512,mask.bottom()*512,paint);}
+            if(cues.isEmpty()&&phrase!=null&&size!=null)VisualLayout.text(c,phrase.getText().toString(),style.getSelectedItemPosition(),28+size.getProgress(),textX,Float.isFinite(textY)?textY:VisualLayout.defaultY(position.getSelectedItemPosition()));
+            else if(index>=0){Timeline.Cue cue=cues.get(index);VisualLayout.text(c,cue.text(),cue.style(),cue.size(),Float.isFinite(cue.x())?cue.x():.5f,Float.isFinite(cue.y())?cue.y():VisualLayout.defaultY(cue.position()));}
+            if(visualMode==2&&path.size()>=4&&b!=null){RectF r=VisualLayout.rect(b.getWidth(),b.getHeight(),spec);Path trace=new Path();trace.moveTo(r.left+path.get(0)*r.width(),r.top+path.get(1)*r.height());for(int i=2;i<path.size();i+=2)trace.lineTo(r.left+path.get(i)*r.width(),r.top+path.get(i+1)*r.height());paint.setColor(Brand.YELLOW);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(4);c.drawPath(trace,paint);}
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(4);paint.setColor(Brand.CYAN);c.drawRect(2,2,510,510,paint);paint.setStyle(Paint.Style.FILL);c.restore();
+        }
+        float coord(float v){return v*512/getWidth();}
+        float distance(MotionEvent e){return (float)Math.hypot(e.getX(1)-e.getX(0),e.getY(1)-e.getY(0));}
+        void addPoint(float x,float y){Bitmap b=cutout!=null?cutout:visualFrame;if(b==null)return;RectF r=VisualLayout.rect(b.getWidth(),b.getHeight(),visualSpec());float nx=VisualLayout.clamp((x-r.left)/r.width(),0,1),ny=VisualLayout.clamp((y-r.top)/r.height(),0,1);if(path.size()<1200){path.add(nx);path.add(ny);}}
+        void moveText(float dx,float dy,float factor){
+            if(!cues.isEmpty()){if(activeCue<0||activeCue>=cues.size())return;Timeline.Cue old=cues.get(activeCue);float x=Float.isFinite(old.x())?old.x():.5f,y=Float.isFinite(old.y())?old.y():VisualLayout.defaultY(old.position());Timeline.Cue next=new Timeline.Cue(old.start(),old.end(),old.text(),old.style(),old.position(),Math.round(VisualLayout.clamp(old.size()*factor,28,96)),VisualLayout.clamp(x+dx,0,1),VisualLayout.clamp(y+dy,0,1));cues.set(activeCue,next);if(linkedCue==old)linkedCue=next;
+            }else{textX=VisualLayout.clamp(textX+dx,0,1);textY=VisualLayout.clamp((Float.isFinite(textY)?textY:VisualLayout.defaultY(position.getSelectedItemPosition()))+dy,0,1);size.setProgress(Math.round(VisualLayout.clamp((28+size.getProgress())*factor,28,96))-28);sizeLabel.setText("Tamaño del texto: "+(28+size.getProgress()));}
+        }
+        @Override public boolean onTouchEvent(MotionEvent event){if(!ready||working||cutting||getWidth()==0)return false;float x=coord(event.getX()),y=coord(event.getY());
+            switch(event.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:pauseSource();getParent().requestDisallowInterceptTouchEvent(true);rememberGesture();activeCue=visualCue();lastX=x;lastY=y;dist=0;gesture=true;if(visualMode==2){path.clear();addPoint(x,y);}invalidate();return true;
+                case MotionEvent.ACTION_POINTER_DOWN:if(event.getPointerCount()>1)dist=distance(event);return true;
+                case MotionEvent.ACTION_MOVE:if(!gesture)return true;
+                    if(visualMode==2){addPoint(x,y);invalidate();return true;}
+                    if(event.getPointerCount()>1){float d=distance(event);if(dist>2&&d>2){float factor=d/dist;if(visualMode==0){float fx=coord((event.getX(0)+event.getX(1))/2)/512,fy=coord((event.getY(0)+event.getY(1))/2)/512;float next=VisualLayout.clamp(visualZoom*factor,.25f,6f);float ratio=next/visualZoom;visualX=VisualLayout.clamp(fx+(visualX-fx)*ratio,-1,2);visualY=VisualLayout.clamp(fy+(visualY-fy)*ratio,-1,2);visualZoom=next;}else moveText(0,0,factor);}dist=d;
+                    }else if(dist==0){float dx=(x-lastX)/512,dy=(y-lastY)/512;if(visualMode==0){visualX=VisualLayout.clamp(visualX+dx,-1,2);visualY=VisualLayout.clamp(visualY+dy,-1,2);}else moveText(dx,dy,1);}
+                    lastX=x;lastY=y;invalidate();return true;
+                case MotionEvent.ACTION_POINTER_UP:dist=-1;return true;
+                case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:
+                    getParent().requestDisallowInterceptTouchEvent(false);if(visualMode==2&&event.getActionMasked()==MotionEvent.ACTION_UP&&path.size()>=12){contour=new float[path.size()];for(int i=0;i<contour.length;i++)contour[i]=path.get(i);visualMode=0;visualInfo.setText("Recorte aplicado · mové o pellizcá la figura");}path.clear();gesture=false;refreshTimeline();invalidatePreview();performClick();return true;
+                default:return true;
+            }
+        }
+        @Override public boolean performClick(){super.performClick();return true;}
+    }
     final class Checker extends Drawable{
         final Paint p=new Paint();
         @Override public void draw(Canvas c){Rect r=getBounds();int tile=dp(12);for(int y=r.top;y<r.bottom;y+=tile)for(int x=r.left;x<r.right;x+=tile){p.setColor((((x-r.left)/tile+(y-r.top)/tile)&1)==0?0xff4c3859:0xff34263e);c.drawRect(x,y,Math.min(x+tile,r.right),Math.min(y+tile,r.bottom),p);}}

@@ -15,14 +15,14 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     final int BG=Brand.BG,CARD=Brand.CARD,PINK=Brand.PINK,WHITE=Brand.WHITE,MUTED=Brand.MUTED;
-    int page=0; boolean launching=false;
+    int page=0; boolean launching=false;String cameraPath;
     String pendingWhatsApp,pendingPack;int pendingSounds;
     LinearLayout content; String pendingName; boolean busy=false; String exportId;
     int workshopStart=0,workshopDuration=2500; boolean workshopGreen=false; String singleExportId;
     final java.util.concurrent.ExecutorService io=Executors.newSingleThreadExecutor();
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    @Override public void onCreate(Bundle state){super.onCreate(state);if(state!=null){page=state.getInt("page",0);pendingWhatsApp=state.getString("waPkg");pendingPack=state.getString("waPack");pendingSounds=state.getInt("waSounds");pendingName=state.getString("name");exportId=state.getString("exportId");workshopStart=state.getInt("wsStart");workshopDuration=state.getInt("wsDuration",2500);workshopGreen=state.getBoolean("wsGreen");singleExportId=state.getString("singleExportId");}if(state==null&&Intent.ACTION_MAIN.equals(getIntent().getAction()))showSplash();else render();if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){Object shared=getIntent().getParcelableExtra(Intent.EXTRA_STREAM);if(shared instanceof Uri u&&"content".equals(u.getScheme()))openEditor(u,"");else{CharSequence value=getIntent().getCharSequenceExtra(Intent.EXTRA_TEXT);if(value!=null)linkDialog(value.toString());}}}
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("page",page);b.putString("waPkg",pendingWhatsApp);b.putString("waPack",pendingPack);b.putInt("waSounds",pendingSounds);b.putString("name",pendingName);b.putString("exportId",exportId);b.putInt("wsStart",workshopStart);b.putInt("wsDuration",workshopDuration);b.putBoolean("wsGreen",workshopGreen);b.putString("singleExportId",singleExportId);}
+    @Override public void onCreate(Bundle state){super.onCreate(state);if(state!=null){page=state.getInt("page",0);cameraPath=state.getString("cameraPath");pendingWhatsApp=state.getString("waPkg");pendingPack=state.getString("waPack");pendingSounds=state.getInt("waSounds");pendingName=state.getString("name");exportId=state.getString("exportId");workshopStart=state.getInt("wsStart");workshopDuration=state.getInt("wsDuration",2500);workshopGreen=state.getBoolean("wsGreen");singleExportId=state.getString("singleExportId");}if(state==null&&Intent.ACTION_MAIN.equals(getIntent().getAction()))showSplash();else render();if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){Object shared=getIntent().getParcelableExtra(Intent.EXTRA_STREAM);if(shared instanceof Uri u&&"content".equals(u.getScheme()))openEditor(u,"");else{CharSequence value=getIntent().getCharSequenceExtra(Intent.EXTRA_TEXT);if(value!=null)linkDialog(value.toString());}}}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("page",page);b.putString("cameraPath",cameraPath);b.putString("waPkg",pendingWhatsApp);b.putString("waPack",pendingPack);b.putInt("waSounds",pendingSounds);b.putString("name",pendingName);b.putString("exportId",exportId);b.putInt("wsStart",workshopStart);b.putInt("wsDuration",workshopDuration);b.putBoolean("wsGreen",workshopGreen);b.putString("singleExportId",singleExportId);}
     TextView text(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);Brand.type(v,size,bold&&size>=20);v.setTextColor(color);if(bold&&size<20)v.setTypeface(Brand.BOLD);return v;}
     GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(16));return d;}
     Button button(String label, View.OnClickListener listener){Button b=new Button(this);b.setText(label);Brand.action(b,Brand.VIOLET,WHITE);b.setOnClickListener(listener);return b;}
@@ -46,14 +46,15 @@ public class MainActivity extends Activity {
         LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);tile.setPadding(dp(12),dp(12),dp(10),dp(12));tile.setGravity(Gravity.CENTER_VERTICAL);tile.setBackground(Brand.outline(this,CARD,color,16));tile.addView(text(icon,24,color,true));space(tile,3);tile.addView(text(title,18,WHITE,true));tile.addView(text(subtitle,12,MUTED,false));tile.setContentDescription(title+". "+subtitle);tile.setOnClickListener(click);tile.setEnabled(!busy);tile.setFocusable(true);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(110),1);lp.setMargins(dp(4),0,dp(4),0);row.addView(tile,lp);
     }
+    void takePhoto(){if(busy)return;try{File dir=new File(getCacheDir(),"camera");if(!dir.exists()&&!dir.mkdirs())throw new java.io.IOException("No se pudo abrir la cámara");File file=File.createTempFile("photo-",".jpg",dir);cameraPath=file.getAbsolutePath();Uri u=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",file);Intent in=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT,u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);in.setClipData(ClipData.newRawUri("Foto",u));startActivityForResult(in,106);}catch(Exception ex){cameraPath=null;message("No se pudo abrir la cámara: "+ex.getMessage());}}
     void pickVideo(){new AlertDialog.Builder(this).setTitle("Elegí el archivo").setItems(new String[]{"Video MP4 / otros videos","GIF animado"},(d,i)->workshopOptions(i==0?"video/*":"image/gif")).setNegativeButton("Cancelar",null).show();}
     void renderCreate(){
         content.addView(new Brand.Artwork(this,false),new LinearLayout.LayoutParams(-1,dp(126)));space(content,14);heading("¿Qué hacemos hoy?","Tu laboratorio de memes.");
-        fullButton("↗  Desde Internet",Brand.PINK,Brand.INK,v->linkDialog(""));
+        fullButton("📷  Tomar una foto",Brand.YELLOW,Brand.INK,v->takePhoto());fullButton("↗  Desde Internet",Brand.PINK,Brand.INK,v->linkDialog(""));
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Imagen","Fotos y recortes",Brand.CYAN,v->workshopOptions("image/*"));tile(r,"▶","Video / GIF","Animación y sonido",Brand.PINK,v->pickVideo());content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"T","Solo texto","Frases animadas",Brand.YELLOW,v->startActivity(new Intent(this,TextEditorActivity.class)));tile(r2,"✦","Modo meme","Texto gracioso",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class).putExtra("meme",true)));content.addView(r2);space(content,14);
         fullButton("Editar un sticker existente",CARD,WHITE,v->workshopOptions("*/*"));fullButton("Mis videos base",CARD,WHITE,v->startActivity(new Intent(this,MotionLibraryActivity.class)));
-        space(content,10);TextView footer=text("StickerLab · by Guiy0t3 · v1.0.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        space(content,10);TextView footer=text("Y0Sticker · by Guiy0t3 · v1.1.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
     }
     void renderSingles(){
         List<SingleStore.Item> singles=SingleStore.list(this);heading("Mis stickers",singles.size()+" creaciones · Tu colección personal");
@@ -103,12 +104,12 @@ public class MainActivity extends Activity {
             for(String pkg:WhatsAppStatus.PACKAGES){int result=WhatsAppStatus.check(this,p.id(),pkg);if(result==1||result==-1)open.add(pkg);if(result==-1)uncertain=true;}
             final boolean unknown=uncertain;runOnUiThread(()->{busy=false;if(isDestroyed())return;render();
                 AlertDialog.Builder d=new AlertDialog.Builder(this).setTitle("Eliminar "+p.name());
-                if(open.isEmpty())d.setMessage("Se borrará esta colección de StickerLab. Podés volver a importarla desde su ZIP.").setPositiveButton("Eliminar", (x,y)->deleteLocal(p));
+                if(open.isEmpty())d.setMessage("Se borrará esta colección de Y0Sticker. Podés volver a importarla desde su ZIP.").setPositiveButton("Eliminar", (x,y)->deleteLocal(p));
                 else {
                     String where=String.join(" y ",open.stream().map(WhatsAppStatus::label).toArray(String[]::new));
-                    d.setMessage((unknown?"No pudimos confirmar todo el estado. ":"")+"Para quitar el pack de "+where+", abrí una conversación, entrá en stickers, tocá + / Mis stickers y eliminá la colección. Volvé a StickerLab y tocá Eliminar nuevamente. Si lo borrás solo de StickerLab, WhatsApp podría conservar una copia.")
+                    d.setMessage((unknown?"No pudimos confirmar todo el estado. ":"")+"Para quitar el pack de "+where+", abrí una conversación, entrá en stickers, tocá + / Mis stickers y eliminá la colección. Volvé a Y0Sticker y tocá Eliminar nuevamente. Si lo borrás solo de Y0Sticker, WhatsApp podría conservar una copia.")
                     .setPositiveButton("Abrir WhatsApp",(x,y)->openWhatsApp(open))
-                    .setNeutralButton("Solo de StickerLab",(x,y)->new AlertDialog.Builder(this).setTitle("¿Eliminar solo de Sirena?").setMessage("El pack puede seguir en WhatsApp. No se borrarán mensajes ni chats.").setNegativeButton("Cancelar",null).setPositiveButton("Eliminar",(z,w)->deleteLocal(p)).show());
+                    .setNeutralButton("Solo de Y0Sticker",(x,y)->new AlertDialog.Builder(this).setTitle("¿Eliminar solo de Sirena?").setMessage("El pack puede seguir en WhatsApp. No se borrarán mensajes ni chats.").setNegativeButton("Cancelar",null).setPositiveButton("Eliminar",(z,w)->deleteLocal(p)).show());
                 }
                 d.setNegativeButton("Cancelar",null).show();
             });
@@ -119,7 +120,7 @@ public class MainActivity extends Activity {
         Intent launch=getPackageManager().getLaunchIntentForPackage(apps.get(0));
         if(launch==null){message("Abrí WhatsApp desde el inicio del teléfono.");return;}startActivity(launch);
     }
-    void deleteLocal(PackStore.Pack p){if(busy)return;busy=true;render();io.execute(()->{String msg;try{PackStore.deletePack(this,p.id());msg="Colección eliminada de StickerLab.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}
+    void deleteLocal(PackStore.Pack p){if(busy)return;busy=true;render();io.execute(()->{String msg;try{PackStore.deletePack(this,p.id());msg="Colección eliminada de Y0Sticker.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}
     void exportPack(PackStore.Pack p){exportId=p.id();Intent in=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,p.name().replaceAll("[^a-zA-Z0-9 _-]","_")+".zip");startActivityForResult(in,103);}
     void finishTask(String msg){runOnUiThread(()->{busy=false;if(isDestroyed())return;if(msg!=null&&(msg.startsWith("Pack listo")||msg.startsWith("Pack actualizado")||msg.startsWith("Copia de prueba")||msg.startsWith("Copia sin sonido")||msg.startsWith("Copia XL")))page=2;render();message(msg==null?"No se pudo completar la operación":msg);});}
     void optimizePack(PackStore.Pack p){
@@ -226,7 +227,7 @@ public class MainActivity extends Activity {
         String error=data!=null?data.getStringExtra("validation_error"):null;
         String detail=(pendingWhatsApp==null?"WhatsApp":WhatsAppStatus.label(pendingWhatsApp)+" "+waVersion(pendingWhatsApp))+"\n"+(result==RESULT_OK?"Pack confirmado":error==null?"Importación no confirmada":error)+"\nSonidos en el pack: "+pendingSounds+"\n"+trace;
         pendingPack=null;pendingWhatsApp=null;pendingSounds=0;
-        new AlertDialog.Builder(this).setTitle("Resultado de WhatsApp").setMessage(detail).setPositiveButton("Cerrar",null).setNeutralButton("Copiar diagnóstico",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Diagnóstico StickerLab",detail));}).show();
+        new AlertDialog.Builder(this).setTitle("Resultado de WhatsApp").setMessage(detail).setPositiveButton("Cerrar",null).setNeutralButton("Copiar diagnóstico",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Diagnóstico Y0Sticker",detail));}).show();
     }
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);
         if(req==101&&result==RESULT_OK&&data!=null&&!busy){ArrayList<Uri> uris=new ArrayList<>();if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());}else if(data.getData()!=null)uris.add(data.getData());if(uris.isEmpty())return;
@@ -238,6 +239,7 @@ public class MainActivity extends Activity {
         }
         if(req==105&&result==RESULT_OK&&data!=null&&data.getData()!=null&&singleExportId!=null&&!busy){String id=singleExportId;singleExportId=null;Uri dest=data.getData();busy=true;render();io.execute(()->{String msg;try{SingleStore.export(this,id,dest);msg="WebP guardado."; }catch(Exception e){msg=e.getMessage();}finishTask(msg);});}
         if(req==103&&result==RESULT_OK&&data!=null&&data.getData()!=null&&exportId!=null&&!busy){String id=exportId;Uri dest=data.getData();exportId=null;PackStore.Pack p=PackStore.list(this).stream().filter(x->x.id().equals(id)).findFirst().orElse(null);if(p!=null){busy=true;render();io.execute(()->{String msg;try{PackStore.exportPack(this,p,dest);msg="ZIP guardado.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}}
+        if(req==106&&cameraPath!=null){File captured=new File(cameraPath);cameraPath=null;if(result==RESULT_OK&&captured.length()>0){Uri u=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",captured);openEditor(u,"Foto");}else captured.delete();}
         if(req==102)importReport(result,data);
     }
     void message(String s){new AlertDialog.Builder(this).setMessage(s).setPositiveButton("Aceptar",null).show();}

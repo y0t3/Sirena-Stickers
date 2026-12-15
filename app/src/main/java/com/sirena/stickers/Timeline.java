@@ -3,7 +3,7 @@ import android.graphics.*;
 import java.util.*;
 
 final class Timeline {
-    record Cue(int start,int end,String text,int style,int position,int size){}
+    record Cue(int start,int end,String text,int style,int position,int size,float x,float y){Cue(int start,int end,String text,int style,int position,int size){this(start,end,text,style,position,size,Float.NaN,Float.NaN);}}
     record Mask(float left,float top,float right,float bottom,int mode){}
     static int active(List<Cue> cues,int ms){for(int i=cues.size()-1;i>=0;i--){Cue c=cues.get(i);if(ms>=c.start()&&ms<c.end())return i;}return -1;}
     static void cover(List<Workshop.Frame> frames,Mask m){for(Workshop.Frame frame:frames)coverFrame(frame.image(),m);}
@@ -33,6 +33,7 @@ final class Timeline {
         return out;
     }
     static void draw(Bitmap bitmap,Cue cue,Rect content){
+        if(Float.isFinite(cue.x())&&Float.isFinite(cue.y())){VisualLayout.text(new Canvas(bitmap),cue.text(),cue.style(),cue.size(),cue.x(),cue.y());return;}
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
         p.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));p.setTextAlign(Paint.Align.CENTER);
         float sz=Math.max(18,Math.min(96,cue.size())),width=Math.max(160,Math.min(470,content.width()-14));
