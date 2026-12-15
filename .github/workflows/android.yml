@@ -18,6 +18,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Probar selección de medios
+        run: python3 tests/test_y0extract.py
       - name: Preparar SDK Android preinstalado
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
@@ -83,11 +88,11 @@ jobs:
         if: failure()
         run: |
           find app/build -name 'lint-results-debug.txt' -exec cat {} \; 2>/dev/null || true
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Y0Sticker-1.1.1.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Y0Sticker-1.2.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Y0Sticker-1.1.1
-          path: Y0Sticker-1.1.1.apk
+          name: Y0Sticker-1.2.0
+          path: Y0Sticker-1.2.0.apk
       - name: Limpiar archivo de firma
         if: always()
         run: rm -f "$RUNNER_TEMP/stickerlab.p12"

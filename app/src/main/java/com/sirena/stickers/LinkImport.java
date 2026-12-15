@@ -39,7 +39,7 @@ final class LinkImport {
         URL url=check(raw);
         for(int redirects=0;redirects<=5;redirects++){
             HttpURLConnection conn=(HttpURLConnection)url.openConnection();
-            conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(12000);conn.setReadTimeout(20000);conn.setRequestProperty("User-Agent","StickerLab/0.8.2 (Android media importer)");conn.setRequestProperty("Accept-Encoding","identity");String ref=referrer(page,url);if(ref!=null)conn.setRequestProperty("Referer",ref);conn.setRequestProperty("Accept",videoOnly?"video/mp4,text/html;q=0.9,*/*;q=0.1":"video/mp4,image/*,text/html;q=0.8,*/*;q=0.1");
+            conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(12000);conn.setReadTimeout(20000);conn.setRequestProperty("User-Agent","Y0Sticker/1.2 (Android media importer)");conn.setRequestProperty("Accept-Encoding","identity");String ref=referrer(page,url);if(ref!=null)conn.setRequestProperty("Referer",ref);conn.setRequestProperty("Accept",videoOnly?"video/mp4,text/html;q=0.9,*/*;q=0.1":"video/mp4,image/*,text/html;q=0.8,*/*;q=0.1");
             try{
                 int code=conn.getResponseCode();
                 if(code>=300&&code<400){String loc=conn.getHeaderField("Location");if(loc==null)throw new IOException("Redirección inválida");url=check(new URL(url,loc).toString());continue;}
