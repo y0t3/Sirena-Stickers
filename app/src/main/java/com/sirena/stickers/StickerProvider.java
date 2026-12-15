@@ -17,18 +17,18 @@ public final class StickerProvider extends ContentProvider {
             c.setNotificationUri(getContext().getContentResolver(),uri);return c;
         }
         if(p.size()==2&&p.get(0).equals("stickers")){
-            MatrixCursor c=new MatrixCursor(new String[]{"sticker_file_name","sticker_emoji","sticker_accessibility_text","sticker_sound_file"});
-            for(PackStore.Pack a:packs)if(a.id().equals(p.get(1)))for(int i=1;i<=a.count();i++)c.addRow(new Object[]{String.format(Locale.ROOT,"%02d.webp",i),"💜",a.name(),null});
+            MatrixCursor c=new MatrixCursor(new String[]{"sticker_file_name","sticker_emoji","sticker_accessibility_text","sticker_sound_file_name"});
+            for(PackStore.Pack a:packs)if(a.id().equals(p.get(1)))for(int i=1;i<=a.count();i++)c.addRow(new Object[]{String.format(Locale.ROOT,"%02d.webp",i),"💜",a.name(),new File(PackStore.dir(getContext(),a.id()),PackStore.soundName(i)).isFile()?PackStore.soundName(i):null});
             c.setNotificationUri(getContext().getContentResolver(),uri);return c;
         }
         throw new IllegalArgumentException("URI no compatible");
     }
     @Override public AssetFileDescriptor openAssetFile(Uri uri,String mode)throws FileNotFoundException{
         if(!"r".equals(mode))throw new FileNotFoundException("Solo lectura");List<String> p=uri.getPathSegments();
-        if(p.size()!=3||!p.get(0).equals("stickers_asset")||!p.get(1).matches("[a-f0-9]{32}")||!p.get(2).matches("tray\\.png|[0-9]{2}\\.webp"))throw new FileNotFoundException("Sticker inválido");
+        if(p.size()!=3||!p.get(0).equals("stickers_asset")||!p.get(1).matches("[a-f0-9]{32}")||!p.get(2).matches("tray\\.png|[0-9]{2}\\.(webp|opus)"))throw new FileNotFoundException("Sticker inválido");
         File f=new File(PackStore.dir(getContext(),p.get(1)),p.get(2));return new AssetFileDescriptor(ParcelFileDescriptor.open(f,ParcelFileDescriptor.MODE_READ_ONLY),0,f.length());
     }
-    @Override public String getType(Uri uri){String x=uri.getLastPathSegment();if(x!=null&&x.endsWith(".webp"))return "image/webp";if(x!=null&&x.endsWith(".png"))return "image/png";return "vnd.android.cursor.dir/vnd."+PackStore.AUTH;}
+    @Override public String getType(Uri uri){String x=uri.getLastPathSegment();if(x!=null&&x.endsWith(".webp"))return "image/webp";if(x!=null&&x.endsWith(".opus"))return "audio/ogg";if(x!=null&&x.endsWith(".png"))return "image/png";return "vnd.android.cursor.dir/vnd."+PackStore.AUTH;}
     @Override public Uri insert(Uri u,ContentValues v){throw new UnsupportedOperationException();}
     @Override public int delete(Uri u,String s,String[] a){throw new UnsupportedOperationException();}
     @Override public int update(Uri u,ContentValues v,String s,String[] a){throw new UnsupportedOperationException();}

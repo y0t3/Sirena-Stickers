@@ -52,21 +52,25 @@ final class PackStore {
     static void write(File f,byte[] b)throws IOException{try(FileOutputStream out=new FileOutputStream(f)){out.write(b);}}
     static void remove(File f){File[] children=f.listFiles();if(children!=null)for(File x:children)remove(x);f.delete();}
     static Pack save(Context c,String name,List<Uri> uris)throws Exception{
-        ArrayList<byte[]> items=new ArrayList<>();
+        ArrayList<byte[]> items=new ArrayList<>();ArrayList<String> names=new ArrayList<>();Map<String,byte[]> sounds=new HashMap<>();
         for(Uri u:uris)try(InputStream in=c.getContentResolver().openInputStream(u)){
             if(in==null)throw new IOException("No se pudo abrir el archivo");
             if(uris.size()==1&&isZip(in,u,c)){try(InputStream raw=c.getContentResolver().openInputStream(u);ZipInputStream zip=new ZipInputStream(raw)){
-                ZipEntry e;while((e=zip.getNextEntry())!=null){if(!e.isDirectory()&&e.getName().toLowerCase(Locale.ROOT).endsWith(".webp")){if(items.size()==30)throw new IOException("Máximo 30 stickers por pack");items.add(read(zip,MAX_ANIM));}zip.closeEntry();}
+                ZipEntry e;while((e=zip.getNextEntry())!=null){if(!e.isDirectory()&&e.getName().toLowerCase(Locale.ROOT).endsWith(".webp")){if(items.size()==30)throw new IOException("Máximo 30 stickers por pack");items.add(read(zip,MAX_ANIM));names.add(e.getName());}else if(!e.isDirectory()&&e.getName().toLowerCase(Locale.ROOT).endsWith(".opus")){sounds.put(e.getName(),read(zip,StickerSound.MAX));}zip.closeEntry();}
             }}else{try(InputStream raw=c.getContentResolver().openInputStream(u)){items.add(read(raw,MAX_ANIM));}}
         }
-        return saveItems(c,name,items,null);
+        ArrayList<byte[]> audio=new ArrayList<>();for(int i=0;i<items.size();i++){String n=i<names.size()?names.get(i):"";audio.add(n.isEmpty()?null:sounds.get(n.substring(0,n.length()-5)+".opus"));}return saveItems(c,name,items,null,audio);
     }
-    static Pack saveItems(Context c,String name,List<byte[]> items,String fixedId)throws Exception{
+    static String soundName(int i){return String.format(Locale.ROOT,"%02d.opus",i);}
+    static byte[] sound(Context c,String id,int i)throws IOException{File f=new File(dir(c,id),soundName(i));if(!f.isFile())return null;try(InputStream in=new FileInputStream(f)){return read(in,StickerSound.MAX);}}
+    static Pack saveItems(Context c,String name,List<byte[]> items,String fixedId)throws Exception{return saveItems(c,name,items,fixedId,Collections.nCopies(items.size(),null));}
+    static Pack saveItems(Context c,String name,List<byte[]> items,String fixedId,List<byte[]> audio)throws Exception{
+        if(audio.size()!=items.size())throw new IOException("Audio no asociado");for(byte[] a:audio)StickerSound.validate(a);
         if(items.size()<3||items.size()>30)throw new IOException("Seleccioná de 3 a 30 stickers WebP (o un ZIP con ellos)");
         Boolean animated=null;for(byte[] b:items){boolean a=validate(b);if(animated!=null&&animated!=a)throw new IOException("No se pueden mezclar estáticos y animados");animated=a;}
         String id=fixedId==null?UUID.randomUUID().toString().replace("-",""):fixedId; if(dir(c,id).exists())throw new IOException("Esta colección ya está en StickerLab"); File tmp=new File(root(c),".tmp-"+id+"-"+UUID.randomUUID());if(!tmp.mkdir())throw new IOException("No se pudo guardar");
         try{
-            for(int i=0;i<items.size();i++)write(new File(tmp,String.format(Locale.ROOT,"%02d.webp",i+1)),items.get(i));
+            for(int i=0;i<items.size();i++){write(new File(tmp,String.format(Locale.ROOT,"%02d.webp",i+1)),items.get(i));if(audio.get(i)!=null)write(new File(tmp,soundName(i+1)),audio.get(i));}
             Bitmap bmp=ImageDecoder.decodeBitmap(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(items.get(0))), (decoder,info,source)->{decoder.setTargetSize(96,96);decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);});
             try(FileOutputStream out=new FileOutputStream(new File(tmp,"tray.png"))){bmp.compress(Bitmap.CompressFormat.PNG,100,out);}bmp.recycle();
             JSONObject meta=new JSONObject().put("name",name).put("animated",animated).put("count",items.size());write(new File(tmp,"pack.json"),meta.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -108,7 +112,7 @@ final class PackStore {
                     String file=String.format(Locale.ROOT,"%02d.webp",i);
                     zip.putNextEntry(new ZipEntry(file));
                     try(InputStream in=new FileInputStream(new File(dir(c,p.id()),file))){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)zip.write(b,0,n);}
-                    zip.closeEntry();
+                    zip.closeEntry();byte[] audio=sound(c,p.id(),i);if(audio!=null){zip.putNextEntry(new ZipEntry(soundName(i)));zip.write(audio);zip.closeEntry();}
                 }
             }
         }

@@ -241,6 +241,6 @@ final class Workshop {
                 else{normalized=normalize(clip,false);out.add(encode(normalized));}
             }finally{release(clip);if(normalized!=null)for(Frame frame:normalized)frame.image().recycle();}
         }
-        return PackStore.saveItems(c,p.name()+" XL",out,null);
+        ArrayList<byte[]> audio=new ArrayList<>();for(int i=1;i<=p.count();i++)audio.add(PackStore.sound(c,p.id(),i));return PackStore.saveItems(c,p.name()+" XL",out,null,audio);
     }
 }

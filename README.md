@@ -65,3 +65,6 @@ Selector local separado para videos y GIF; opción buscar solo videos MP4 desde 
 
 ## v0.8.2 — Diagnóstico de descargas
 Preserva las URLs de candidatos y el referente estándar de páginas públicas, verifica respuestas completas y pista de video MP4 antes de abrir el editor, distingue errores HTTP, contenido HTML y archivos ilegibles. Botón de MP4 público de prueba de MDN y copia del diagnóstico. No incorpora extracción de streams protegidos ni autenticación. Pendiente probar enlaces concretos del usuario y APK en dispositivo.
+
+## v0.9.0 — Sonidos experimentales
+Editor: sin sonido, audio original del video recortado a velocidad normal, o archivo de audio desde el inicio. Android 10+ con encoder Opus disponible, conversión local mono 48 kHz/32 kbps en Ogg; máximo 9,8 s y 256 KiB. Vista previa de audio, archivo separado por sticker, metadato oficial sticker_sound_file_name, proveedor sirve .opus, creación y ampliación de packs y ZIP local conservan audio. Exportar WebP individual exporta solo imagen. WhatsApp >= 2.26.48.10 y función habilitada; pendiente verificar dispositivo/encoder y recepción WhatsApp. No grabación ni efectos todavía.

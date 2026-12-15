@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
         List<PackStore.Pack> packs=PackStore.list(this);
         if(packs.isEmpty()){content.addView(text("Todavía no hay packs. Importá la primera colección para empezar.",16,MUTED,false));}
         for(PackStore.Pack p:packs)addCard(p);
-        space(content,18);content.addView(text("v0.8.2 · Sin publicidad ni registro",12,MUTED,false));
+        space(content,18);content.addView(text("v0.9.0 · Sin publicidad ni registro",12,MUTED,false));
     }
     void space(LinearLayout l,int height){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}
     void addCard(PackStore.Pack p){
@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
     }
     void addSingleCard(SingleStore.Item item){
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(12),dp(12),dp(12),dp(12));card.setBackground(bg(CARD));
-        card.addView(text(item.name(),18,WHITE,true));card.addView(text(item.animated()?"Animado · WebP":"Estático · WebP",13,MUTED,false));
+        card.addView(text(item.name(),18,WHITE,true));card.addView(text((item.animated()?"Animado · WebP":"Estático · WebP")+(SingleStore.soundFile(this,item.id()).isFile()?" · Con sonido":""),13,MUTED,false));
         ImageView preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
         try{Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(SingleStore.file(this,item.id())));preview.setImageDrawable(d);if(d instanceof AnimatedImageDrawable anim)anim.start();}catch(Exception ignored){}
         card.addView(preview,new LinearLayout.LayoutParams(-1,dp(220)));
