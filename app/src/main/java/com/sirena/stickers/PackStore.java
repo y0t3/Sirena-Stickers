@@ -61,6 +61,8 @@ final class PackStore {
         }
         ArrayList<byte[]> audio=new ArrayList<>();for(int i=0;i<items.size();i++){String n=i<names.size()?names.get(i):"";audio.add(n.isEmpty()?null:sounds.get(n.substring(0,n.length()-5)+".opus"));}return saveItems(c,name,items,null,audio);
     }
+    static int soundCount(Context c,Pack p){int count=0;for(int i=1;i<=p.count();i++)if(new File(dir(c,p.id()),soundName(i)).isFile())count++;return count;}
+    static Pack silentCopy(Context c,Pack p)throws Exception{ArrayList<byte[]> images=new ArrayList<>();for(int i=1;i<=p.count();i++)try(InputStream in=new FileInputStream(new File(dir(c,p.id()),String.format(Locale.ROOT,"%02d.webp",i)))){images.add(read(in,MAX_ANIM));}String suffix=" sin sonido";String name=p.name().substring(0,Math.min(p.name().length(),128-suffix.length()))+suffix;return saveItems(c,name,images,null);}
     static String soundName(int i){return String.format(Locale.ROOT,"%02d.opus",i);}
     static byte[] sound(Context c,String id,int i)throws IOException{File f=new File(dir(c,id),soundName(i));if(!f.isFile())return null;try(InputStream in=new FileInputStream(f)){return read(in,StickerSound.MAX);}}
     static Pack saveItems(Context c,String name,List<byte[]> items,String fixedId)throws Exception{return saveItems(c,name,items,fixedId,Collections.nCopies(items.size(),null));}

@@ -12,13 +12,13 @@ final class StickerSound {
     static final int MAX=256*1024,RATE=48000;
     static void validate(byte[] data)throws IOException{
         if(data==null)return;
-        if(data.length<40||data.length>MAX||!Workshop.tag(data,0,"OggS")||!Workshop.tag(data,28,"Opus"))throw new IOException("Audio Opus no compatible");
+        if(data.length<47||data.length>MAX||!Workshop.tag(data,0,"OggS")||!Workshop.tag(data,28,"Opus")||!Workshop.tag(data,32,"Head"))throw new IOException("Audio Opus no compatible");
         // Ogg Opus final granule position is measured at 48 kHz.
-        int pos=0;long last=0;while(pos+27<=data.length){if(!Workshop.tag(data,pos,"OggS"))throw new IOException("Audio Ogg dañado");int n=data[pos+26]&255;if(pos+27+n>data.length)throw new IOException("Audio incompleto");
+        int preSkip=(data[38]&255)|((data[39]&255)<<8);int pos=0;long last=0;while(pos+27<=data.length){if(!Workshop.tag(data,pos,"OggS"))throw new IOException("Audio Ogg dañado");int n=data[pos+26]&255;if(pos+27+n>data.length)throw new IOException("Audio incompleto");
             long granule=0;for(int i=0;i<8;i++)granule|=(long)(data[pos+6+i]&255)<<(8*i);
             if(granule>=0)last=granule;int size=0;for(int i=0;i<n;i++)size+=data[pos+27+i]&255;pos+=27+n+size;
         }
-        if(pos!=data.length||last<=0||last>RATE*10L+960)throw new IOException("Audio fuera del límite de 10 segundos");
+        if(pos!=data.length||last<=preSkip||last-preSkip>RATE*10L)throw new IOException("Audio fuera del límite de 10 segundos");
     }
     static byte[] create(Context c,Uri uri,int start,int duration)throws Exception{
         if(Build.VERSION.SDK_INT<29)throw new IOException("El audio requiere Android 10 o superior");

@@ -68,3 +68,6 @@ Preserva las URLs de candidatos y el referente estándar de páginas públicas, 
 
 ## v0.9.0 — Sonidos experimentales
 Editor: sin sonido, audio original del video recortado a velocidad normal, o archivo de audio desde el inicio. Android 10+ con encoder Opus disponible, conversión local mono 48 kHz/32 kbps en Ogg; máximo 9,8 s y 256 KiB. Vista previa de audio, archivo separado por sticker, metadato oficial sticker_sound_file_name, proveedor sirve .opus, creación y ampliación de packs y ZIP local conservan audio. Exportar WebP individual exporta solo imagen. WhatsApp >= 2.26.48.10 y función habilitada; pendiente verificar dispositivo/encoder y recepción WhatsApp. No grabación ni efectos todavía.
+
+## v0.9.1 — Diagnóstico de importación sonora
+Selector explícito de WhatsApp normal/Business si ambos están instalados, informe copiable con versión, respuesta y lecturas observadas por el proveedor durante la importación. Validación Opus de cabecera y duración descontando pre-skip. Copia silenciosa del pack con identificador nuevo conserva los originales. El proveedor mantiene el contrato oficial; el despliegue de sonidos depende de WhatsApp. Las lecturas observadas no prueban reproducción ni aceptación posterior. Pendiente prueba real.
