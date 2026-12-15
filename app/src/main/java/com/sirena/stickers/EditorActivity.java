@@ -37,7 +37,7 @@ public final class EditorActivity extends Activity {
     }
     Spinner choices(LinearLayout l,String title,String[] items){l.addView(label(title,13,MUTED));Spinner s=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,items);a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(a);l.addView(s,new LinearLayout.LayoutParams(-1,dp(46)));return s;}
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);uri=getIntent().getData();try{if(uri==null&&getIntent().hasExtra("motion_id"))uri=Uri.fromFile(MotionStore.file(this,getIntent().getStringExtra("motion_id")));if(uri==null&&getIntent().hasExtra("single_id"))uri=Uri.fromFile(SingleStore.file(this,getIntent().getStringExtra("single_id")));}catch(Exception ex){finish();return;}if(uri==null){finish();return;}
+        super.onCreate(state);uri=getIntent().getData();try{if(uri==null&&getIntent().hasExtra("download_id"))uri=Uri.fromFile(LinkImport.file(this,getIntent().getStringExtra("download_id")));if(uri==null&&getIntent().hasExtra("motion_id"))uri=Uri.fromFile(MotionStore.file(this,getIntent().getStringExtra("motion_id")));if(uri==null&&getIntent().hasExtra("single_id"))uri=Uri.fromFile(SingleStore.file(this,getIntent().getStringExtra("single_id")));}catch(Exception ex){finish();return;}if(uri==null){finish();return;}
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);setContentView(scroll);
         if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets b=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(18)+b.left,dp(18)+b.top,dp(18)+b.right,dp(18)+b.bottom);return in;});
@@ -121,7 +121,7 @@ public final class EditorActivity extends Activity {
     }
     void inspect(){
         worker.execute(()->{try{
-            String mime=getContentResolver().getType(uri);
+            String mime=Workshop.mime(this,uri);
             byte[] h=new byte[12];try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("No se pudo abrir");int n=0,k;while(n<h.length&&(k=in.read(h,n,h.length-n))>0)n+=k;}
             boolean gif=Workshop.tag(h,0,"GIF8"),webp=Workshop.tag(h,0,"RIFF")&&Workshop.tag(h,8,"WEBP");
             boolean image=gif||webp||(mime!=null&&mime.startsWith("image/"));

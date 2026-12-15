@@ -12,6 +12,11 @@ final class Workshop {
     static final int SIZE=512, INNER=496, LIMIT=500*1024;
     record Frame(Bitmap image,int ms){}
     record Clip(List<Frame> frames,int width,int height){}
+    static String mime(Context c,Uri uri){
+        String mime=c.getContentResolver().getType(uri);
+        if(mime==null&&"file".equals(uri.getScheme()))mime=java.net.URLConnection.guessContentTypeFromName(uri.getLastPathSegment());
+        return mime;
+    }
     static int le(byte[] b,int i){return PackStore.le(b,i);}
     static int u32(byte[] b,int i)throws IOException{
         long n=PackStore.u32(b,i);if(n>Integer.MAX_VALUE)throw new IOException("Archivo no compatible");return (int)n;
@@ -165,7 +170,7 @@ final class Workshop {
         return convert(c,uri,startMs,durationMs,green,text,edit,Collections.emptyList(),null,0,-1);
     }
     static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit,List<Timeline.Cue> cues,Timeline.Mask mask,int maskScope,int maskCue)throws Exception{
-        String mime=c.getContentResolver().getType(uri);byte[] head;
+        String mime=mime(c,uri);byte[] head;
         try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("No se pudo abrir el archivo");head=new byte[12];int len=0,n;while(len<head.length&&(n=in.read(head,len,head.length-len))>0)len+=n;}
         Clip clip=null;List<Frame> normalized=null;
         try{

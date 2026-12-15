@@ -20,7 +20,7 @@ public class MainActivity extends Activity {
     int workshopStart=0,workshopDuration=2500; boolean workshopGreen=false; String singleExportId;
     final java.util.concurrent.ExecutorService io=Executors.newSingleThreadExecutor();
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    @Override public void onCreate(Bundle state){super.onCreate(state);if(state!=null){pendingName=state.getString("name");exportId=state.getString("exportId");workshopStart=state.getInt("wsStart");workshopDuration=state.getInt("wsDuration",2500);workshopGreen=state.getBoolean("wsGreen");singleExportId=state.getString("singleExportId");}render();if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){Object shared=getIntent().getParcelableExtra(Intent.EXTRA_STREAM);if(shared instanceof Uri u&&"content".equals(u.getScheme()))openEditor(u,"");}}
+    @Override public void onCreate(Bundle state){super.onCreate(state);if(state!=null){pendingName=state.getString("name");exportId=state.getString("exportId");workshopStart=state.getInt("wsStart");workshopDuration=state.getInt("wsDuration",2500);workshopGreen=state.getBoolean("wsGreen");singleExportId=state.getString("singleExportId");}render();if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){Object shared=getIntent().getParcelableExtra(Intent.EXTRA_STREAM);if(shared instanceof Uri u&&"content".equals(u.getScheme()))openEditor(u,"");else{CharSequence value=getIntent().getCharSequenceExtra(Intent.EXTRA_TEXT);if(value!=null)linkDialog(value.toString());}}}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("name",pendingName);b.putString("exportId",exportId);b.putInt("wsStart",workshopStart);b.putInt("wsDuration",workshopDuration);b.putBoolean("wsGreen",workshopGreen);b.putString("singleExportId",singleExportId);}
     TextView text(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
     GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(16));return d;}
@@ -30,6 +30,8 @@ public class MainActivity extends Activity {
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(18),dp(26),dp(18),dp(28));scroll.addView(content);setContentView(scroll);
         if(android.os.Build.VERSION.SDK_INT>=35)content.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets bars=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(18)+bars.left,dp(18)+bars.top,dp(18)+bars.right,dp(18)+bars.bottom);return in;});
         content.addView(text("✦ StickerLab",30,PINK,true));content.addView(text("Tu imaginación, tus stickers.",15,MUTED,false));space(content,20);
+        Button internet=button("Importar desde Internet",v->linkDialog(""));internet.setEnabled(!busy);content.addView(internet,new LinearLayout.LayoutParams(-1,dp(58)));space(content,6);
+        content.addView(text("Pegá o compartí un enlace de imagen, GIF o video.",13,MUTED,false));space(content,18);
         content.addView(text("¿Qué vamos a crear hoy?",21,WHITE,true));space(content,10);
         LinearLayout row=new LinearLayout(this);
         Button image=button("Imagen",v->workshopOptions("image/*"));image.setEnabled(!busy);row.addView(image,new LinearLayout.LayoutParams(0,dp(62),1)); 
@@ -61,7 +63,7 @@ public class MainActivity extends Activity {
         List<PackStore.Pack> packs=PackStore.list(this);
         if(packs.isEmpty()){content.addView(text("Todavía no hay packs. Importá la primera colección para empezar.",16,MUTED,false));}
         for(PackStore.Pack p:packs)addCard(p);
-        space(content,18);content.addView(text("v0.7.1 · Sin publicidad ni registro",12,MUTED,false));
+        space(content,18);content.addView(text("v0.8.0 · Sin publicidad ni registro",12,MUTED,false));
     }
     void space(LinearLayout l,int height){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}
     void addCard(PackStore.Pack p){
@@ -151,6 +153,29 @@ public class MainActivity extends Activity {
             EditText name=new EditText(this);name.setSingleLine();name.setHint("Mi colección");
             new AlertDialog.Builder(this).setTitle("Nombre del pack").setView(name).setNegativeButton("Cancelar",null).setPositiveButton("Crear",(x,y)->{String n=name.getText().toString().trim();String label=n.isEmpty()?"Mi colección":n.substring(0,Math.min(128,n.length()));busy=true;render();io.execute(()->{String msg;try{SingleStore.createPack(this,label,selected);msg="Pack listo. Añadilo a WhatsApp."; }catch(Exception e){msg=e.getMessage();}finishTask(msg);});}).show();
         }).show();
+    }
+    void linkDialog(String initial){
+        if(busy)return;
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(16),dp(8),dp(16),dp(8));
+        EditText link=new EditText(this);link.setTextColor(WHITE);link.setHintTextColor(MUTED);link.setHint("https://…");link.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);link.setSingleLine(true);
+        link.setText(LinkImport.extract(initial));box.addView(link);
+        Button paste=button("Pegar enlace",v->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null&&cm.hasPrimaryClip()){ClipData clip=cm.getPrimaryClip();if(clip!=null&&clip.getItemCount()>0){CharSequence txt=clip.getItemAt(0).coerceToText(this);link.setText(LinkImport.extract(txt==null?"":txt.toString()));}}});
+        box.addView(paste,new LinearLayout.LayoutParams(-1,dp(46)));
+        box.addView(text("Usá enlaces públicos a archivos que tengas permiso de utilizar. No descarga contenido protegido ni requiere iniciar sesión.",13,MUTED,false));
+        new AlertDialog.Builder(this).setTitle("Importar desde Internet").setView(box).setNegativeButton("Cancelar",null).setPositiveButton("Obtener",(d,w)->importLink(link.getText().toString(),true)).show();
+    }
+    void importLink(String value,boolean allowPage){
+        if(busy)return;String link=LinkImport.extract(value);if(link.isEmpty()){message("Pegá un enlace HTTPS válido.");return;}
+        busy=true;render();ProgressDialog progress=new ProgressDialog(this);progress.setMessage("Buscando contenido…");progress.setCancelable(false);progress.show();
+        io.execute(()->{try{
+            LinkImport.Result r=LinkImport.fetch(this,link,allowPage);
+            runOnUiThread(()->{if(isDestroyed())return;progress.dismiss();busy=false;render();
+                if(r.file()!=null){startActivity(new Intent(this,EditorActivity.class).putExtra("download_id",r.file().getName()));return;}
+                if(r.candidates().isEmpty()){message("No encontramos un archivo público compatible. Probá copiar el enlace directo de la imagen, GIF o video.");return;}
+                String[] labels=new String[r.candidates().size()];for(int i=0;i<labels.length;i++){LinkImport.Candidate c=r.candidates().get(i);labels[i]=c.label()+"\n"+c.url();}
+                new AlertDialog.Builder(this).setTitle("Elegí qué importar").setItems(labels,(d,i)->importLink(r.candidates().get(i).url(),false)).setNegativeButton("Cancelar",null).show();
+            });
+        }catch(Exception ex){runOnUiThread(()->{if(isDestroyed())return;progress.dismiss();busy=false;render();message(ex.getMessage()==null?"No se pudo importar el enlace":ex.getMessage());});}});
     }
     void workshopOptions(String type){
         if(busy)return;

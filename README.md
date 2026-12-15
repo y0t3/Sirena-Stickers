@@ -56,3 +56,6 @@ Importación WebP estático/animado, imagen, GIF y video. Recorte temporal WebP,
 
 ## v0.7.1 — Parche sincronizado
 El mismo rectángulo puede aplicarse a todo el sticker, a todos los intervalos de diálogo o a una frase elegida. El vínculo con la frase sigue sus cambios de inicio/fin; al eliminarla se requiere elegir otra. El parche se dibuja antes del subtítulo, después de dividir los cuadros en sus fronteras temporales. La compresión preserva las transiciones de diálogo. Se mantiene una sola zona de parche por edición. Pendiente prueba en dispositivo.
+
+## v0.8.0 — Importación desde Internet
+Enlace HTTPS directo a JPG, PNG, GIF, WebP o MP4, pegar manualmente del portapapeles o compartir texto desde Android. Páginas HTML públicas: detectar candidatos en metadatos Open Graph, etiquetas multimedia y enlaces directos; el usuario selecciona. No ejecuta JavaScript, no usa sesiones, no resuelve plataformas protegidas. Descarga temporal de hasta 50 MB, limpieza de caché al importar después de 24 h. Se abre el editor existente. Audio de stickers pendiente de integración oficial (documentación WhatsApp/stickers publicada el 10/12/2026). Sin cambios en los packs existentes.
