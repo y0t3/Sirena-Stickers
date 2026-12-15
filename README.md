@@ -26,3 +26,6 @@ Subir un ZIP (3–30 WebP compatibles, todos estáticos o todos animados) a cata
 En GitHub Actions descargar el artefacto. Probar en Android alta, borrado local, consulta de estado, eliminación manual en WhatsApp y descarga desde catálogo. Taller inicial: prueba pendiente en Android real.
 
 Referencia: https://github.com/WhatsApp/stickers/tree/main/Android
+
+## v0.3.1 — stickers individuales
+El taller selecciona un único video, GIF o imagen. Guarda WebP en Mis stickers, con vista previa, exportación y eliminación local. No obliga a crear una colección. Para WhatsApp, la integración de packs sigue requiriendo 3–30: permite seleccionar creaciones individuales o crear una copia de un pack existente con un sticker adicional. Los originales permanecen intactos. Falta probar conversión y nueva interfaz en Android real. La firma persistente sigue pendiente de configuración.
