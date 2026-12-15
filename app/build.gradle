@@ -6,8 +6,23 @@ android {
         applicationId 'com.sirena.stickers'
         minSdk 28
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 2
+        versionName '0.2.0'
+    }
+    signingConfigs {
+        if (System.getenv('SIRENA_KEYSTORE_PATH')) {
+            persistent {
+                storeFile file(System.getenv('SIRENA_KEYSTORE_PATH'))
+                storePassword System.getenv('SIRENA_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SIRENA_KEY_ALIAS')
+                keyPassword System.getenv('SIRENA_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (System.getenv('SIRENA_KEYSTORE_PATH')) signingConfig signingConfigs.persistent
+        }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

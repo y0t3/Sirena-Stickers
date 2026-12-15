@@ -59,17 +59,59 @@ final class PackStore {
                 ZipEntry e;while((e=zip.getNextEntry())!=null){if(!e.isDirectory()&&e.getName().toLowerCase(Locale.ROOT).endsWith(".webp")){if(items.size()==30)throw new IOException("Máximo 30 stickers por pack");items.add(read(zip,MAX_ANIM));}zip.closeEntry();}
             }}else{try(InputStream raw=c.getContentResolver().openInputStream(u)){items.add(read(raw,MAX_ANIM));}}
         }
+        return saveItems(c,name,items,null);
+    }
+    static Pack saveItems(Context c,String name,List<byte[]> items,String fixedId)throws Exception{
         if(items.size()<3||items.size()>30)throw new IOException("Seleccioná de 3 a 30 stickers WebP (o un ZIP con ellos)");
         Boolean animated=null;for(byte[] b:items){boolean a=validate(b);if(animated!=null&&animated!=a)throw new IOException("No se pueden mezclar estáticos y animados");animated=a;}
-        String id=UUID.randomUUID().toString().replace("-","");File tmp=new File(root(c),".tmp-"+id);if(!tmp.mkdir())throw new IOException("No se pudo guardar");
+        String id=fixedId==null?UUID.randomUUID().toString().replace("-",""):fixedId; if(dir(c,id).exists())throw new IOException("Esta colección ya está en Sirena"); File tmp=new File(root(c),".tmp-"+id+"-"+UUID.randomUUID());if(!tmp.mkdir())throw new IOException("No se pudo guardar");
         try{
             for(int i=0;i<items.size();i++)write(new File(tmp,String.format(Locale.ROOT,"%02d.webp",i+1)),items.get(i));
             Bitmap bmp=ImageDecoder.decodeBitmap(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(items.get(0))), (decoder,info,source)->{decoder.setTargetSize(96,96);decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);});
             try(FileOutputStream out=new FileOutputStream(new File(tmp,"tray.png"))){bmp.compress(Bitmap.CompressFormat.PNG,100,out);}bmp.recycle();
             JSONObject meta=new JSONObject().put("name",name).put("animated",animated).put("count",items.size());write(new File(tmp,"pack.json"),meta.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             if(!tmp.renameTo(dir(c,id)))throw new IOException("No se pudo finalizar el pack");
+            notifyChange(c,id);
             return new Pack(id,name,animated,items.size());
         }finally{if(tmp.exists())remove(tmp);}
+    }
+    static void notifyChange(Context c,String id){
+        for(String path:new String[]{"metadata","metadata/"+id,"stickers/"+id})
+            c.getContentResolver().notifyChange(Uri.parse("content://"+AUTH+"/"+path),null);
+    }
+    static void deletePack(Context c,String id)throws IOException{
+        File f=dir(c,id);if(!f.exists())return;
+        File trash=new File(root(c),".deleted-"+id+"-"+UUID.randomUUID());
+        if(!f.renameTo(trash))throw new IOException("No se pudo quitar el pack");
+        remove(trash);notifyChange(c,id);
+    }
+    static Pack importZip(Context c,String name,InputStream stream,String id)throws Exception{
+        ArrayList<byte[]> items=new ArrayList<>();
+        try(ZipInputStream zip=new ZipInputStream(stream)){
+            ZipEntry e;int entries=0;
+            while((e=zip.getNextEntry())!=null){
+                if(++entries>100)throw new IOException("ZIP con demasiados archivos");
+                if(!e.isDirectory()&&e.getName().toLowerCase(Locale.ROOT).endsWith(".webp")){
+                    if(items.size()==30)throw new IOException("Máximo 30 stickers por pack");
+                    items.add(read(zip,MAX_ANIM));
+                }else if(!e.isDirectory())read(zip,1024*1024);
+                zip.closeEntry();
+            }
+        }
+        return saveItems(c,name,items,id);
+    }
+    static void exportPack(Context c,Pack p,Uri uri)throws IOException{
+        try(OutputStream out=c.getContentResolver().openOutputStream(uri,"w")){
+            if(out==null)throw new IOException("No se pudo crear el ZIP");
+            try(ZipOutputStream zip=new ZipOutputStream(out)){
+                for(int i=1;i<=p.count();i++){
+                    String file=String.format(Locale.ROOT,"%02d.webp",i);
+                    zip.putNextEntry(new ZipEntry(file));
+                    try(InputStream in=new FileInputStream(new File(dir(c,p.id()),file))){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)zip.write(b,0,n);}
+                    zip.closeEntry();
+                }
+            }
+        }
     }
     static boolean isZip(InputStream in,Uri u,Context c)throws IOException{byte[] b=new byte[4];int n=in.read(b);return n==4&&b[0]=='P'&&b[1]=='K'&&b[2]==3&&b[3]==4;}
 }

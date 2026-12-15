@@ -21,9 +21,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle --no-daemon :app:assembleDebug :app:lintDebug
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Sirena-Stickers-0.1.0.apk
+      - name: Preparar firma persistente si está configurada
+        env:
+          KEY_B64: ${{ secrets.SIRENA_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY_B64" ]; then
+            printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/sirena.jks"
+            chmod 600 "$RUNNER_TEMP/sirena.jks"
+            echo "SIRENA_KEYSTORE_PATH=$RUNNER_TEMP/sirena.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Firma debug temporal; no garantizamos actualización sobre la APK anterior."
+          fi
+      - env:
+          SIRENA_KEYSTORE_PASSWORD: ${{ secrets.SIRENA_KEYSTORE_PASSWORD }}
+          SIRENA_KEY_ALIAS: ${{ secrets.SIRENA_KEY_ALIAS }}
+          SIRENA_KEY_PASSWORD: ${{ secrets.SIRENA_KEY_PASSWORD }}
+        run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Sirena-Stickers-0.2.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Sirena-Stickers-0.1.0
-          path: Sirena-Stickers-0.1.0.apk
+          name: Sirena-Stickers-0.2.0
+          path: Sirena-Stickers-0.2.0.apk
