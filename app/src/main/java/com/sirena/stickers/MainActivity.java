@@ -14,30 +14,31 @@ import java.util.*;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
-    final int BG=0xff190f25,CARD=0xff382044,PINK=0xfff472b6,WHITE=0xffffedf9,MUTED=0xffd1b5df;
+    final int BG=0xff14171f,CARD=0xff252a36,PINK=0xffb5a4ff,WHITE=0xfff4f2ff,MUTED=0xffb8bdce;
     LinearLayout content; String pendingName; boolean busy=false; String exportId;
     List<Catalog.Entry> catalog=null; String catalogError=null;
     int workshopStart=0,workshopDuration=2500; boolean workshopGreen=false; String singleExportId;
     final java.util.concurrent.ExecutorService io=Executors.newSingleThreadExecutor();
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    @Override public void onCreate(Bundle state){super.onCreate(state);if(state!=null){pendingName=state.getString("name");exportId=state.getString("exportId");workshopStart=state.getInt("wsStart");workshopDuration=state.getInt("wsDuration",2500);workshopGreen=state.getBoolean("wsGreen");singleExportId=state.getString("singleExportId");}render();}
+    @Override public void onCreate(Bundle state){super.onCreate(state);if(state!=null){pendingName=state.getString("name");exportId=state.getString("exportId");workshopStart=state.getInt("wsStart");workshopDuration=state.getInt("wsDuration",2500);workshopGreen=state.getBoolean("wsGreen");singleExportId=state.getString("singleExportId");}render();if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){Object shared=getIntent().getParcelableExtra(Intent.EXTRA_STREAM);if(shared instanceof Uri u&&"content".equals(u.getScheme()))openEditor(u,"");}}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("name",pendingName);b.putString("exportId",exportId);b.putInt("wsStart",workshopStart);b.putInt("wsDuration",workshopDuration);b.putBoolean("wsGreen",workshopGreen);b.putString("singleExportId",singleExportId);}
     TextView text(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
     GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(16));return d;}
-    Button button(String label, View.OnClickListener listener){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(WHITE);b.setTextSize(16);b.setBackground(bg(0xffa82789));b.setOnClickListener(listener);return b;}
+    Button button(String label, View.OnClickListener listener){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(WHITE);b.setTextSize(16);b.setBackground(bg(0xff6954de));b.setOnClickListener(listener);return b;}
     void render(){
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(18),dp(26),dp(18),dp(28));scroll.addView(content);setContentView(scroll);
         if(android.os.Build.VERSION.SDK_INT>=35)content.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets bars=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(18)+bars.left,dp(18)+bars.top,dp(18)+bars.right,dp(18)+bars.bottom);return in;});
-        content.addView(text("✧ Sirena Stickers",29,PINK,true));content.addView(text("Nuestra sirena, nuestra onda.",15,MUTED,false));space(content,22);
-        Button create=button(busy?"Procesando…":"+ Importar pack",v->namePack());create.setEnabled(!busy);content.addView(create,new LinearLayout.LayoutParams(-1,dp(56)));space(content,10);
-        content.addView(text("Elegí un ZIP o de 3 a 30 WebP. Los animados conservan su movimiento y transparencia.",14,MUTED,false));space(content,24);
-        content.addView(text("Taller de stickers",20,WHITE,true));space(content,8);
-        Button workshop=button("Desde video, GIF o imagen",v->workshopOptions());workshop.setEnabled(!busy);content.addView(workshop,new LinearLayout.LayoutParams(-1,dp(52)));space(content,8);
-        Button onlyText=button("Solo texto",v->startActivity(new Intent(this,TextEditorActivity.class)));onlyText.setEnabled(!busy);content.addView(onlyText,new LinearLayout.LayoutParams(-1,dp(52)));space(content,8);
-        Button bases=button("Biblioteca de movimientos",v->startActivity(new Intent(this,MotionLibraryActivity.class)));bases.setEnabled(!busy);content.addView(bases,new LinearLayout.LayoutParams(-1,dp(52)));space(content,8);
-        Button rig=button("Animar personaje · Laboratorio",v->startActivity(new Intent(this,RigActivity.class)));rig.setEnabled(!busy);content.addView(rig,new LinearLayout.LayoutParams(-1,dp(52)));
-        space(content,6);content.addView(text("Elegí un video, GIF o imagen. Recorte visual, fondo verde, texto y vista previa antes de guardar.",13,MUTED,false));space(content,24);
+        content.addView(text("✦ StickerLab",30,PINK,true));content.addView(text("Tu imaginación, tus stickers.",15,MUTED,false));space(content,20);
+        content.addView(text("¿Qué vamos a crear hoy?",21,WHITE,true));space(content,10);
+        LinearLayout row=new LinearLayout(this);
+        Button image=button("Imagen",v->workshopOptions("image/*"));image.setEnabled(!busy);row.addView(image,new LinearLayout.LayoutParams(0,dp(62),1)); 
+        Button clip=button("Video o GIF",v->workshopOptions("*/*"));clip.setEnabled(!busy);LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,dp(62),1);right.setMarginStart(dp(8));row.addView(clip,right);content.addView(row);space(content,8);
+        LinearLayout row2=new LinearLayout(this);
+        Button onlyText=button("Solo texto",v->startActivity(new Intent(this,TextEditorActivity.class)));onlyText.setEnabled(!busy);row2.addView(onlyText,new LinearLayout.LayoutParams(0,dp(62),1));
+        Button meme=button("Texto gracioso",v->startActivity(new Intent(this,TextEditorActivity.class).putExtra("meme",true)));meme.setEnabled(!busy);LinearLayout.LayoutParams mr=new LinearLayout.LayoutParams(0,dp(62),1);mr.setMarginStart(dp(8));row2.addView(meme,mr);content.addView(row2);space(content,12);
+        Button bases=button("Mis videos base",v->startActivity(new Intent(this,MotionLibraryActivity.class)));bases.setEnabled(!busy);content.addView(bases,new LinearLayout.LayoutParams(-1,dp(48)));space(content,8);
+        Button create=button(busy?"Procesando…":"+ Importar pack",v->namePack());create.setEnabled(!busy);content.addView(create,new LinearLayout.LayoutParams(-1,dp(48)));space(content,18);
         content.addView(text("Mis stickers",20,WHITE,true));space(content,8);
         List<SingleStore.Item> singles=SingleStore.list(this);
         if(singles.isEmpty())content.addView(text("Tus creaciones individuales aparecerán acá.",14,MUTED,false));
@@ -45,7 +46,7 @@ public class MainActivity extends Activity {
             Button pack=button("Armar pack con mis stickers",v->chooseSingles());pack.setEnabled(!busy&&singles.size()>=3);content.addView(pack,new LinearLayout.LayoutParams(-1,dp(48)));space(content,8);
             for(SingleStore.Item item:singles)addSingleCard(item);
         }
-        space(content,24);content.addView(text("Catálogo Sirena",20,WHITE,true));space(content,10);
+        space(content,24);content.addView(text("Colecciones disponibles",20,WHITE,true));space(content,10);
         Button refresh=button("Buscar colecciones",v->refreshCatalog());refresh.setEnabled(!busy);content.addView(refresh,new LinearLayout.LayoutParams(-1,dp(48)));
         if(catalogError!=null)content.addView(text(catalogError,13,MUTED,false));
         if(catalog!=null){
@@ -59,7 +60,7 @@ public class MainActivity extends Activity {
         List<PackStore.Pack> packs=PackStore.list(this);
         if(packs.isEmpty()){content.addView(text("Todavía no hay packs. Importá la primera colección para empezar.",16,MUTED,false));}
         for(PackStore.Pack p:packs)addCard(p);
-        space(content,18);content.addView(text("v0.5.3 · Sin publicidad ni registro",12,MUTED,false));
+        space(content,18);content.addView(text("v0.6.0 · Sin publicidad ni registro",12,MUTED,false));
     }
     void space(LinearLayout l,int height){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}
     void addCard(PackStore.Pack p){
@@ -74,11 +75,11 @@ public class MainActivity extends Activity {
         space(card,12);
         Button addButton=button("Añadir a WhatsApp",v->add(p));addButton.setEnabled(!busy);card.addView(addButton,new LinearLayout.LayoutParams(-1,dp(50)));
         space(card,8);LinearLayout actions=new LinearLayout(this);
-        Button export=button("Guardar ZIP",v->exportPack(p));export.setEnabled(!busy);export.setBackground(bg(0xff563766));
+        Button export=button("Guardar ZIP",v->exportPack(p));export.setEnabled(!busy);export.setBackground(bg(0xff41445a));
         Button del=button("Eliminar pack",v->checkDelete(p));del.setEnabled(!busy);del.setBackground(bg(0xff73304d));
         LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(48),1);left.setMarginEnd(dp(5));actions.addView(export,left);
         LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,dp(48),1);right.setMarginStart(dp(5));actions.addView(del,right);card.addView(actions);
-        space(card,8);Button xl=button("Crear copia XL",v->optimizePack(p));xl.setEnabled(!busy);xl.setBackground(bg(0xff563766));card.addView(xl,new LinearLayout.LayoutParams(-1,dp(45)));
+        space(card,8);Button xl=button("Crear copia XL",v->optimizePack(p));xl.setEnabled(!busy);xl.setBackground(bg(0xff41445a));card.addView(xl,new LinearLayout.LayoutParams(-1,dp(45)));
         TextView status=text("Comprobando WhatsApp…",12,MUTED,false);card.addView(status);
         io.execute(()->{String result=statusText(p);runOnUiThread(()->{if(!isDestroyed())status.setText(result);});});
         content.addView(card);space(content,12);
@@ -96,12 +97,12 @@ public class MainActivity extends Activity {
             for(String pkg:WhatsAppStatus.PACKAGES){int result=WhatsAppStatus.check(this,p.id(),pkg);if(result==1||result==-1)open.add(pkg);if(result==-1)uncertain=true;}
             final boolean unknown=uncertain;runOnUiThread(()->{busy=false;if(isDestroyed())return;render();
                 AlertDialog.Builder d=new AlertDialog.Builder(this).setTitle("Eliminar "+p.name());
-                if(open.isEmpty())d.setMessage("Se borrará esta colección de Sirena. Podés volver a importarla desde su ZIP.").setPositiveButton("Eliminar", (x,y)->deleteLocal(p));
+                if(open.isEmpty())d.setMessage("Se borrará esta colección de StickerLab. Podés volver a importarla desde su ZIP.").setPositiveButton("Eliminar", (x,y)->deleteLocal(p));
                 else {
                     String where=String.join(" y ",open.stream().map(WhatsAppStatus::label).toArray(String[]::new));
-                    d.setMessage((unknown?"No pudimos confirmar todo el estado. ":"")+"Para quitar el pack de "+where+", abrí una conversación, entrá en stickers, tocá + / Mis stickers y eliminá la colección. Volvé a Sirena y tocá Eliminar nuevamente. Si lo borrás solo de Sirena, WhatsApp podría conservar una copia.")
+                    d.setMessage((unknown?"No pudimos confirmar todo el estado. ":"")+"Para quitar el pack de "+where+", abrí una conversación, entrá en stickers, tocá + / Mis stickers y eliminá la colección. Volvé a StickerLab y tocá Eliminar nuevamente. Si lo borrás solo de Sirena, WhatsApp podría conservar una copia.")
                     .setPositiveButton("Abrir WhatsApp",(x,y)->openWhatsApp(open))
-                    .setNeutralButton("Solo de Sirena",(x,y)->new AlertDialog.Builder(this).setTitle("¿Eliminar solo de Sirena?").setMessage("El pack puede seguir en WhatsApp. No se borrarán mensajes ni chats.").setNegativeButton("Cancelar",null).setPositiveButton("Eliminar",(z,w)->deleteLocal(p)).show());
+                    .setNeutralButton("Solo de StickerLab",(x,y)->new AlertDialog.Builder(this).setTitle("¿Eliminar solo de Sirena?").setMessage("El pack puede seguir en WhatsApp. No se borrarán mensajes ni chats.").setNegativeButton("Cancelar",null).setPositiveButton("Eliminar",(z,w)->deleteLocal(p)).show());
                 }
                 d.setNegativeButton("Cancelar",null).show();
             });
@@ -112,7 +113,7 @@ public class MainActivity extends Activity {
         Intent launch=getPackageManager().getLaunchIntentForPackage(apps.get(0));
         if(launch==null){message("Abrí WhatsApp desde el inicio del teléfono.");return;}startActivity(launch);
     }
-    void deleteLocal(PackStore.Pack p){if(busy)return;busy=true;render();io.execute(()->{String msg;try{PackStore.deletePack(this,p.id());msg="Colección eliminada de Sirena.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}
+    void deleteLocal(PackStore.Pack p){if(busy)return;busy=true;render();io.execute(()->{String msg;try{PackStore.deletePack(this,p.id());msg="Colección eliminada de StickerLab.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}
     void exportPack(PackStore.Pack p){exportId=p.id();Intent in=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,p.name().replaceAll("[^a-zA-Z0-9 _-]","_")+".zip");startActivityForResult(in,103);}
     void refreshCatalog(){if(busy)return;busy=true;catalogError=null;render();io.execute(()->{List<Catalog.Entry> result=null;String error=null;try{result=Catalog.list();}catch(Exception ex){error="No se pudo consultar GitHub: "+ex.getMessage();}final List<Catalog.Entry> found=result;final String err=error;runOnUiThread(()->{busy=false;if(isDestroyed())return;if(found!=null)catalog=found;catalogError=err;render();});});}
     void installCatalog(Catalog.Entry e){if(busy)return;busy=true;render();io.execute(()->{String msg;try{Catalog.install(this,e);msg="Colección descargada. Añadila a WhatsApp desde Mis colecciones.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}
@@ -146,28 +147,28 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Elegí de 3 a 30 stickers").setMultiChoiceItems(names,checked,(d,i,b)->checked[i]=b).setNegativeButton("Cancelar",null).setPositiveButton("Continuar",(d,w)->{
             List<SingleStore.Item> selected=new ArrayList<>();for(int i=0;i<checked.length;i++)if(checked[i])selected.add(items.get(i));
             if(selected.size()<3||selected.size()>30){message("WhatsApp requiere de 3 a 30 por pack.");return;}boolean animated=selected.get(0).animated();for(SingleStore.Item item:selected)if(item.animated()!=animated){message("No mezcles animados y estáticos.");return;}
-            EditText name=new EditText(this);name.setSingleLine();name.setHint("Sirena");
-            new AlertDialog.Builder(this).setTitle("Nombre del pack").setView(name).setNegativeButton("Cancelar",null).setPositiveButton("Crear",(x,y)->{String n=name.getText().toString().trim();String label=n.isEmpty()?"Sirena":n.substring(0,Math.min(128,n.length()));busy=true;render();io.execute(()->{String msg;try{SingleStore.createPack(this,label,selected);msg="Pack listo. Añadilo a WhatsApp."; }catch(Exception e){msg=e.getMessage();}finishTask(msg);});}).show();
+            EditText name=new EditText(this);name.setSingleLine();name.setHint("Mi colección");
+            new AlertDialog.Builder(this).setTitle("Nombre del pack").setView(name).setNegativeButton("Cancelar",null).setPositiveButton("Crear",(x,y)->{String n=name.getText().toString().trim();String label=n.isEmpty()?"Mi colección":n.substring(0,Math.min(128,n.length()));busy=true;render();io.execute(()->{String msg;try{SingleStore.createPack(this,label,selected);msg="Pack listo. Añadilo a WhatsApp."; }catch(Exception e){msg=e.getMessage();}finishTask(msg);});}).show();
         }).show();
     }
-    void workshopOptions(){
+    void workshopOptions(String type){
         if(busy)return;
-        Intent in=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
-        in.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);in.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"video/*","image/*"});startActivityForResult(in,104);
+        Intent in=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(type).addCategory(Intent.CATEGORY_OPENABLE);
+        in.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);if(type.equals("*/*"))in.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"video/*","image/gif","image/webp"});startActivityForResult(in,104);
     }
     void openEditor(Uri uri,String name){
         Intent editor=new Intent(this,EditorActivity.class).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra("name",name);
         startActivity(editor);
     }
-    void namePack(){if(busy)return;EditText e=new EditText(this);e.setSingleLine();e.setHint("Sirena Navidad");e.setTextColor(WHITE);e.setHintTextColor(MUTED);
-        new AlertDialog.Builder(this).setTitle("Nombre del pack").setView(e).setNegativeButton("Cancelar",null).setPositiveButton("Elegir archivos",(d,w)->{String s=e.getText().toString().trim();pendingName=s.isEmpty()?"Sirena Navidad":s.substring(0,Math.min(128,s.length()));Intent in=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);in.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/webp","application/zip","application/x-zip-compressed","application/octet-stream"});startActivityForResult(in,101);}).show();}
+    void namePack(){if(busy)return;EditText e=new EditText(this);e.setSingleLine();e.setHint("Mi colección");e.setTextColor(WHITE);e.setHintTextColor(MUTED);
+        new AlertDialog.Builder(this).setTitle("Nombre del pack").setView(e).setNegativeButton("Cancelar",null).setPositiveButton("Elegir archivos",(d,w)->{String s=e.getText().toString().trim();pendingName=s.isEmpty()?"Mi colección":s.substring(0,Math.min(128,s.length()));Intent in=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);in.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/webp","application/zip","application/x-zip-compressed","application/octet-stream"});startActivityForResult(in,101);}).show();}
     void add(PackStore.Pack p){
         Intent in=new Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK");in.putExtra("sticker_pack_id",p.id());in.putExtra("sticker_pack_authority",PackStore.AUTH);in.putExtra("sticker_pack_name",p.name());
         try{startActivityForResult(in,102);}catch(ActivityNotFoundException e){message("No encontramos WhatsApp compatible en este teléfono.");}
     }
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);
         if(req==101&&result==RESULT_OK&&data!=null&&!busy){ArrayList<Uri> uris=new ArrayList<>();if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());}else if(data.getData()!=null)uris.add(data.getData());if(uris.isEmpty())return;
-            String name=pendingName==null?"Sirena Navidad":pendingName;busy=true;render();io.execute(()->{String status;try{PackStore.save(this,name,uris);status="Pack listo. Tocá Añadir a WhatsApp.";}catch(Exception e){status=e.getMessage()==null?"Error al importar":e.getMessage();}final String msg=status;runOnUiThread(()->{busy=false;render();message(msg);});});}
+            String name=pendingName==null?"Mi colección":pendingName;busy=true;render();io.execute(()->{String status;try{PackStore.save(this,name,uris);status="Pack listo. Tocá Añadir a WhatsApp.";}catch(Exception e){status=e.getMessage()==null?"Error al importar":e.getMessage();}final String msg=status;runOnUiThread(()->{busy=false;render();message(msg);});});}
         if(req==104&&result==RESULT_OK&&data!=null&&!busy){
             Uri uri=data.getData();if(uri==null&&data.getClipData()!=null&&data.getClipData().getItemCount()==1)uri=data.getClipData().getItemAt(0).getUri();
             if(uri==null){message("Elegí un solo archivo.");return;}

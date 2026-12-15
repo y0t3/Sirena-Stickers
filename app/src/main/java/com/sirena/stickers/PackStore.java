@@ -64,7 +64,7 @@ final class PackStore {
     static Pack saveItems(Context c,String name,List<byte[]> items,String fixedId)throws Exception{
         if(items.size()<3||items.size()>30)throw new IOException("Seleccioná de 3 a 30 stickers WebP (o un ZIP con ellos)");
         Boolean animated=null;for(byte[] b:items){boolean a=validate(b);if(animated!=null&&animated!=a)throw new IOException("No se pueden mezclar estáticos y animados");animated=a;}
-        String id=fixedId==null?UUID.randomUUID().toString().replace("-",""):fixedId; if(dir(c,id).exists())throw new IOException("Esta colección ya está en Sirena"); File tmp=new File(root(c),".tmp-"+id+"-"+UUID.randomUUID());if(!tmp.mkdir())throw new IOException("No se pudo guardar");
+        String id=fixedId==null?UUID.randomUUID().toString().replace("-",""):fixedId; if(dir(c,id).exists())throw new IOException("Esta colección ya está en StickerLab"); File tmp=new File(root(c),".tmp-"+id+"-"+UUID.randomUUID());if(!tmp.mkdir())throw new IOException("No se pudo guardar");
         try{
             for(int i=0;i<items.size();i++)write(new File(tmp,String.format(Locale.ROOT,"%02d.webp",i+1)),items.get(i));
             Bitmap bmp=ImageDecoder.decodeBitmap(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(items.get(0))), (decoder,info,source)->{decoder.setTargetSize(96,96);decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);});

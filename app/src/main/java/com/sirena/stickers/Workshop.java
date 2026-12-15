@@ -73,7 +73,8 @@ final class Workshop {
         float q=Math.min(1f,SIZE/(float)Math.max(movie.width(),movie.height()));int w=Math.max(1,Math.round(movie.width()*q)),h=Math.max(1,Math.round(movie.height()*q));
         int end=Math.min(movie.duration(),startMs+durationMs);if(end-startMs<200)throw new IOException("El GIF no tiene suficiente duración en ese tramo");
         ArrayList<Frame> frames=new ArrayList<>();
-        for(int t=startMs;t<end;t+=100){Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(q,q);movie.setTime(t);movie.draw(c,0,0);frames.add(new Frame(b,Math.min(100,end-t)));}
+        int step=Math.max(100,(int)Math.ceil((end-startMs)/40.0));
+        for(int t=startMs;t<end;t+=step){Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(q,q);movie.setTime(t);movie.draw(c,0,0);frames.add(new Frame(b,Math.min(step,end-t)));}
         return new Clip(frames,w,h);
     }
     static Clip video(Context c,Uri uri,int startMs,int durationMs)throws Exception{
@@ -81,10 +82,11 @@ final class Workshop {
         try{
             m.setDataSource(c,uri);long total=Long.parseLong(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));long end=Math.min(total,startMs+(long)durationMs);
             if(end-startMs<200)throw new IOException("El video no tiene suficiente duración en ese tramo");
-            for(long t=startMs;t<end;t+=100){
+            int step=Math.max(100,(int)Math.ceil((end-startMs)/40.0));
+            for(long t=startMs;t<end;t+=step){
                 Bitmap b=m.getScaledFrameAtTime(t*1000,MediaMetadataRetriever.OPTION_CLOSEST,SIZE,SIZE);
                 if(b==null)throw new IOException("No se pudo leer un fotograma");
-                frames.add(new Frame(fit(b,SIZE),Math.max(8,(int)Math.min(100,end-t))));
+                frames.add(new Frame(fit(b,SIZE),Math.max(8,(int)Math.min(step,end-t))));
             }
             return new Clip(frames,frames.get(0).image().getWidth(),frames.get(0).image().getHeight());
         }catch(Exception e){for(Frame f:frames)f.image().recycle();throw e;}finally{m.release();}
@@ -145,7 +147,11 @@ final class Workshop {
     static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green)throws Exception{
         return convert(c,uri,startMs,durationMs,green,null);
     }
+    record Edit(boolean square,float zoom,float x,float y,float speed,int motion){}
     static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text)throws Exception{
+        return convert(c,uri,startMs,durationMs,green,text,new Edit(false,1,.5f,.5f,1,0));
+    }
+    static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit)throws Exception{
         String mime=c.getContentResolver().getType(uri);byte[] head;
         try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("No se pudo abrir el archivo");head=new byte[12];int len=0,n;while(len<head.length&&(n=in.read(head,len,head.length-len))>0)len+=n;}
         Clip clip=null;List<Frame> normalized=null;
@@ -157,8 +163,43 @@ final class Workshop {
                 Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.getContentResolver(),uri),(d,info,src)->{d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int w=info.getSize().getWidth(),h=info.getSize().getHeight();float q=Math.min(1f,SIZE/(float)Math.max(w,h));d.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(h*q)));});
                 clip=new Clip(Collections.singletonList(new Frame(b,100)),b.getWidth(),b.getHeight());
             }else clip=video(c,uri,startMs,durationMs);
-            normalized=normalize(clip,green);if(text!=null&&!text.phrase().trim().isEmpty())StickerText.apply(normalized,text);return encode(normalized);
+            clip=crop(clip,edit);normalized=normalize(clip,green);release(clip);clip=null;
+            if(normalized.size()==1&&edit.motion()!=0){List<Frame> old=normalized;normalized=animateStill(old.get(0).image(),edit.motion());for(Frame frame:old)frame.image().recycle();}
+            if(normalized.size()>1&&edit.speed()!=1){ArrayList<Frame> timed=new ArrayList<>();for(Frame frame:normalized)timed.add(new Frame(frame.image(),Math.max(8,Math.round(frame.ms()/edit.speed()))));normalized=timed;}
+            if(text!=null&&!text.phrase().trim().isEmpty())StickerText.apply(normalized,text);
+            return encodeAdaptive(normalized);
         }finally{release(clip);if(normalized!=null)for(Frame f:normalized)f.image().recycle();}
+    }
+    static Clip crop(Clip source,Edit edit){
+        if(!edit.square()&&edit.zoom()<=1)return source;
+        ArrayList<Frame> frames=new ArrayList<>();
+        for(Frame frame:source.frames()){
+            Bitmap b=frame.image();int w=b.getWidth(),h=b.getHeight();float z=Math.max(1,edit.zoom());
+            int cw=Math.max(1,Math.round((edit.square()?Math.min(w,h):w)/z)),ch=Math.max(1,Math.round((edit.square()?Math.min(w,h):h)/z));
+            int x=Math.round((w-cw)*Math.max(0,Math.min(1,edit.x()))),y=Math.round((h-ch)*Math.max(0,Math.min(1,edit.y())));
+            Bitmap out=Bitmap.createBitmap(b,x,y,cw,ch);frames.add(new Frame(out,frame.ms()));
+            if(out!=b)b.recycle();
+        }
+        return new Clip(frames,frames.get(0).image().getWidth(),frames.get(0).image().getHeight());
+    }
+    static List<Frame> animateStill(Bitmap src,int effect){
+        ArrayList<Frame> frames=new ArrayList<>();Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+        for(int i=0;i<20;i++){float t=(float)(i*Math.PI*2/20),dx=0,dy=0,s=.82f,angle=0;
+            if(effect==1)dy=-24*Math.abs((float)Math.sin(t));else if(effect==2)s=.76f+.20f*(.5f+.5f*(float)Math.cos(t));else if(effect==3)dx=14*(float)Math.sin(4*t);else if(effect==4)angle=10*(float)Math.sin(t);
+            Bitmap b=Bitmap.createBitmap(SIZE,SIZE,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.translate(256+dx,256+dy);c.rotate(angle);c.scale(s,s);c.drawBitmap(src,-256,-256,p);frames.add(new Frame(b,100));}
+        return frames;
+    }
+    static byte[] encodeAdaptive(List<Frame> frames)throws Exception{
+        try{return encode(frames);}catch(IOException first){
+            if(frames.size()<3)throw first;
+            // Drop evenly spaced frames while retaining the full loop duration.
+            for(int stride:new int[]{2,3,4,6}){
+                ArrayList<Frame> smaller=new ArrayList<>();for(int i=0;i<frames.size();i+=stride){int ms=0;for(int j=i;j<Math.min(i+stride,frames.size());j++)ms+=frames.get(j).ms();smaller.add(new Frame(frames.get(i).image(),ms));}
+                if(smaller.size()<2)break;
+                try{return encode(smaller);}catch(IOException ignored){}
+            }
+            throw first;
+        }
     }
     static PackStore.Pack optimize(Context c,PackStore.Pack p)throws Exception{
         ArrayList<byte[]> out=new ArrayList<>();

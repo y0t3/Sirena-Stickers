@@ -13,7 +13,7 @@ public final class StickerProvider extends ContentProvider {
         List<String> p=uri.getPathSegments();List<PackStore.Pack> packs=PackStore.list(getContext());
         if(p.size()==1&&p.get(0).equals("metadata")||p.size()==2&&p.get(0).equals("metadata")){
             MatrixCursor c=new MatrixCursor(META);
-            for(PackStore.Pack a:packs)if(p.size()==1||a.id().equals(p.get(1)))c.addRow(new Object[]{a.id(),a.name(),"Sirena","tray.png","","","","","","","1",0,a.animated()?1:0});
+            for(PackStore.Pack a:packs)if(p.size()==1||a.id().equals(p.get(1)))c.addRow(new Object[]{a.id(),a.name(),"StickerLab","tray.png","","","","","","","1",0,a.animated()?1:0});
             c.setNotificationUri(getContext().getContentResolver(),uri);return c;
         }
         if(p.size()==2&&p.get(0).equals("stickers")){

@@ -47,3 +47,6 @@ El laboratorio admite importar una vez el PNG de 512 × 512 preparado a partir d
 
 ## v0.5.3 — Brazos ilustrados y sonrisa
 Admite atlas PNG 1024×512 preparado con retrato, brazo, antebrazo y mano recortados de la ficha original. Articulaciones independientes, manos orientadas hacia arriba al aplaudir; la v1 de 512×512 sigue disponible. Sonrisa con malla de 64 subdivisiones y deformación localizada de labios y comisuras, sin cambiar la lógica de cabeza/parpadeo. Importar el atlas v2 manualmente. Pendiente validación visual de uniones, manos y sonrisa en Android.
+
+## v0.6.0 — StickerLab
+Nueva identidad general, se conservan el applicationId, los datos y el proveedor de WhatsApp. Inicio con Imagen, Video/GIF, Solo texto y Texto gracioso. El laboratorio de personaje queda fuera del inicio; código y datos intactos. Recorte temporal hasta 6 s con ajuste de 100 ms y audio de referencia; encuadre completo/cuadrado, zoom y posición, velocidad, subtítulo superpuesto, animación de imágenes fijas, compresión adaptativa con reducción de cuadros conservando duración. Texto con nuevas paletas, fuentes del sistema y fondos. Comparte imagen/video desde Android al editor. Sin transcripción automática ni búsqueda de videos: el usuario aporta el archivo. Sticker final WebP sin audio. Pendiente compilación, prueba de dispositivo y firma persistente.

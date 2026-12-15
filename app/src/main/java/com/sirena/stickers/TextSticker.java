@@ -7,7 +7,7 @@ import java.io.IOException;
 final class TextSticker {
     static final int SIZE=512;
     static final String[] EFFECTS={"Estático","Pop","Rebote","Pulso","Vibración","Entrada lateral","Brillo"};
-    record Options(String phrase,int palette,int position,int size,int effect,int duration,int font,boolean border,boolean depth,boolean shadow){}
+    record Options(String phrase,int palette,int position,int size,int effect,int duration,int font,boolean border,boolean depth,boolean shadow,int background){}
     static String[] wrap(String s,Paint p,float limit){
         ArrayList<String> lines=new ArrayList<>();
         for(String paragraph:s.split("\n",-1)){
@@ -30,11 +30,11 @@ final class TextSticker {
     static Bitmap base(Options o)throws IOException{
         String phrase=o.phrase().trim();if(phrase.isEmpty())throw new IOException("Escribí una frase");
         Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
-        String font=o.font()==1?"sans-serif":o.font()==2?"sans-serif-black":"sans-serif-condensed";
-        fill.setTypeface(Typeface.create(font,Typeface.BOLD));fill.setTextAlign(Paint.Align.CENTER);
+        String font=o.font()==1?"sans-serif":o.font()==2?"sans-serif-black":o.font()==3?"cursive":o.font()==4?"serif":"sans-serif-condensed";
+        fill.setTypeface(Typeface.create(font,o.font()==3||o.font()==4?Typeface.NORMAL:Typeface.BOLD));fill.setTextAlign(Paint.Align.CENTER);
         // Use the largest readable text that fits both axes. Long words wrap as needed.
         float target=Math.max(42,Math.min(100,o.size()))/100f;
-        float maxW=454*target,maxH=430*target,size=200*target;
+        float maxW=(o.background()==0?454:414)*target,maxH=(o.background()==0?430:390)*target,size=200*target;
         String[] lines;float lineHeight,height;
         while(true){
             fill.setTextSize(size);lines=wrap(phrase,fill,maxW);
@@ -49,6 +49,8 @@ final class TextSticker {
         Paint outline=new Paint(fill);outline.setStyle(Paint.Style.STROKE);outline.setStrokeJoin(Paint.Join.ROUND);outline.setStrokeWidth(Math.max(2,Math.min(8,size*.065f)));outline.setColor(colors[3]);
         Paint relief=new Paint(fill);relief.setColor(colors[3]);Paint shade=new Paint(fill);shade.setColor(0x62000000);
         float top=(SIZE-height)/2;float baseline=top-fill.getFontMetrics().ascent;
+        if(o.background()!=0){float widest=0;for(String l:lines)widest=Math.max(widest,fill.measureText(l));Paint paper=new Paint(Paint.ANTI_ALIAS_FLAG);paper.setColor(o.background()==1?Color.WHITE:o.background()==2?0xfffff1d5:o.background()==3?0xff161616:0xffffdf51);
+            RectF r=new RectF(256-widest/2-24,top-20,256+widest/2+24,top+height+22);c.drawRoundRect(r,o.background()==1?6:18,o.background()==1?6:18,paper);}
         for(int i=0;i<lines.length;i++){
             float y=baseline+i*lineHeight;
             if(o.shadow())c.drawText(lines[i],260,y+9,shade);
