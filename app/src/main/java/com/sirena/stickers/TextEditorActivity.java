@@ -21,13 +21,13 @@ public final class TextEditorActivity extends Activity {
     GradientDrawable bg(int c){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(14));return g;}
     void space(LinearLayout l,int n){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(n)));}
     Button button(LinearLayout l,String s,View.OnClickListener action){Button b=new Button(this);b.setText(s);b.setTextColor(WHITE);b.setTextSize(16);b.setAllCaps(false);b.setBackground(bg(0xffa82789));b.setOnClickListener(action);l.addView(b,new LinearLayout.LayoutParams(-1,dp(50)));space(l,8);return b;}
-    LinearLayout panel(LinearLayout root,String title){LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(12),dp(12),dp(12),dp(12));p.setBackground(bg(CARD));p.addView(label(title,19,WHITE));space(p,8);root.addView(p,new LinearLayout.LayoutParams(-1,-2));space(root,12);return p;}
+    LinearLayout panel(LinearLayout root,String title){LinearLayout p=new LinearLayout(this);p.setOrientation(LinearLayout.VERTICAL);p.setPadding(dp(12),dp(12),dp(12),dp(12));p.setBackground(bg(CARD));p.addView(label(title,19,WHITE));space(p,8);root.addView(p,new LinearLayout.LayoutParams(-1,-2));space(root,12);return p;}
     EditText field(LinearLayout l,String hint,int max,boolean multi){EditText e=new EditText(this);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setSingleLine(!multi);e.setMaxLines(multi?4:1);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});l.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;}
     Spinner choices(LinearLayout l,String title,String[] values){l.addView(label(title,14,MUTED));Spinner s=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,values);a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(a);l.addView(s,new LinearLayout.LayoutParams(-1,dp(46)));return s;}
     CheckBox check(LinearLayout l,String s,boolean value){CheckBox b=new CheckBox(this);b.setText(s);b.setTextColor(WHITE);b.setChecked(value);l.addView(b);return b;}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);setContentView(scroll);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);setContentView(scroll);
         if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets b=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(18)+b.left,dp(18)+b.top,dp(18)+b.right,dp(18)+b.bottom);return in;});
         root.addView(label("✧ Solo texto",29,PINK));root.addView(label("Sin video, sin fondo. Solo tu frase.",15,MUTED));space(root,14);
         LinearLayout content=panel(root,"1. Escribí");

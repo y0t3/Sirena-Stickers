@@ -41,6 +41,10 @@ jobs:
           SIRENA_KEY_ALIAS: ${{ secrets.SIRENA_KEY_ALIAS }}
           SIRENA_KEY_PASSWORD: ${{ secrets.SIRENA_KEY_PASSWORD }}
         run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - name: Mostrar errores de Lint si falla
+        if: failure()
+        run: |
+          find app/build -name 'lint-results-debug.txt' -exec cat {} \; 2>/dev/null || true
       - run: cp app/build/outputs/apk/debug/app-debug.apk Sirena-Stickers-0.4.1.apk
       - uses: actions/upload-artifact@v4
         with:

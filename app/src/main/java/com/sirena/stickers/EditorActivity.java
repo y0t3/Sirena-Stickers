@@ -30,7 +30,7 @@ public final class EditorActivity extends Activity {
     Button btn(String s,View.OnClickListener cb){Button b=new Button(this);b.setAllCaps(false);b.setText(s);b.setTextColor(WHITE);b.setTextSize(16);b.setBackground(rounded(0xffa82789));b.setOnClickListener(cb);return b;}
     void space(LinearLayout l,int n){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(n)));}
     void button(LinearLayout l,Button b){l.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));space(l,8);}
-    LinearLayout panel(LinearLayout parent,String title){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(12),dp(12),dp(12),dp(12));l.setBackground(rounded(CARD));l.addView(label(title,19,WHITE));space(l,8);parent.addView(l,new LinearLayout.LayoutParams(-1,-2));space(parent,12);return l;}
+    LinearLayout panel(LinearLayout parent,String title){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(12),dp(12),dp(12),dp(12));l.setBackground(rounded(CARD));l.addView(label(title,19,WHITE));space(l,8);parent.addView(l,new LinearLayout.LayoutParams(-1,-2));space(parent,12);return l;}
     EditText field(LinearLayout l,String hint,String value,int max,boolean multi){
         EditText e=new EditText(this);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setText(value);e.setSingleLine(!multi);e.setMaxLines(multi?3:1);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});l.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;
     }
@@ -38,7 +38,7 @@ public final class EditorActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);uri=getIntent().getData();if(uri==null){finish();return;}
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
-        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);setContentView(scroll);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);setContentView(scroll);
         if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets b=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(18)+b.left,dp(18)+b.top,dp(18)+b.right,dp(18)+b.bottom);return in;});
         root.addView(label("✧ Taller Sirena",29,PINK));root.addView(label("Editá un sticker a la vez.",15,MUTED));space(root,14);
         LinearLayout src=panel(root,"1. Archivo original");
@@ -46,7 +46,7 @@ public final class EditorActivity extends Activity {
         sourceImage=new ImageView(this);sourceImage.setScaleType(ImageView.ScaleType.FIT_CENTER);sourceImage.setBackground(new Checker());src.addView(sourceImage,new LinearLayout.LayoutParams(-1,dp(208)));
         video=new VideoView(this);video.setVisibility(View.GONE);src.addView(video,new LinearLayout.LayoutParams(-1,dp(208)));
         play=btn("Reproducir tramo",v->playSource());play.setVisibility(View.GONE);button(src,play);
-        trim=new LinearLayout(this);trim.setOrientation(1);trim.setVisibility(View.GONE);src.addView(trim);
+        trim=new LinearLayout(this);trim.setOrientation(LinearLayout.VERTICAL);trim.setVisibility(View.GONE);src.addView(trim);
         startLabel=label("Inicio: 0,0 s",14,WHITE);trim.addView(startLabel);start=new SeekBar(this);trim.addView(start);
         spanLabel=label("Duración: 2,5 s",14,WHITE);trim.addView(spanLabel);span=new SeekBar(this);trim.addView(span);
         trim.addView(label("Hasta 3 segundos. Deslizá para elegir el tramo.",12,MUTED));
