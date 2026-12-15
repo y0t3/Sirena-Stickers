@@ -14,7 +14,7 @@ final class Workshop {
     record Clip(List<Frame> frames,int width,int height){}
     static String mime(Context c,Uri uri){
         String mime=c.getContentResolver().getType(uri);
-        if(mime==null&&"file".equals(uri.getScheme()))mime=java.net.URLConnection.guessContentTypeFromName(uri.getLastPathSegment());
+        if("file".equals(uri.getScheme())){String n=uri.getLastPathSegment();if(n!=null&&n.toLowerCase(Locale.ROOT).endsWith(".mp4"))return "video/mp4";if(mime==null)mime=java.net.URLConnection.guessContentTypeFromName(n);}
         return mime;
     }
     static int le(byte[] b,int i){return PackStore.le(b,i);}

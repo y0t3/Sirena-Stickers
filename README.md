@@ -59,3 +59,6 @@ El mismo rectángulo puede aplicarse a todo el sticker, a todos los intervalos d
 
 ## v0.8.0 — Importación desde Internet
 Enlace HTTPS directo a JPG, PNG, GIF, WebP o MP4, pegar manualmente del portapapeles o compartir texto desde Android. Páginas HTML públicas: detectar candidatos en metadatos Open Graph, etiquetas multimedia y enlaces directos; el usuario selecciona. No ejecuta JavaScript, no usa sesiones, no resuelve plataformas protegidas. Descarga temporal de hasta 50 MB, limpieza de caché al importar después de 24 h. Se abre el editor existente. Audio de stickers pendiente de integración oficial (documentación WhatsApp/stickers publicada el 10/12/2026). Sin cambios en los packs existentes.
+
+## v0.8.1 — Importación MP4 explícita
+Selector local separado para videos y GIF; opción buscar solo videos MP4 desde Internet. Prioriza URLs MP4 públicas explícitas, también en datos incrustados en HTML, y evita confundir miniaturas con videos. Los reproductores protegidos, manifiestos de streaming y páginas sin URL pública directa siguen sin soporte. Pendiente validar en Android y con enlaces reales.
