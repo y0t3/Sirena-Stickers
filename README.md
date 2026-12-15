@@ -62,3 +62,6 @@ Enlace HTTPS directo a JPG, PNG, GIF, WebP o MP4, pegar manualmente del portapap
 
 ## v0.8.1 — Importación MP4 explícita
 Selector local separado para videos y GIF; opción buscar solo videos MP4 desde Internet. Prioriza URLs MP4 públicas explícitas, también en datos incrustados en HTML, y evita confundir miniaturas con videos. Los reproductores protegidos, manifiestos de streaming y páginas sin URL pública directa siguen sin soporte. Pendiente validar en Android y con enlaces reales.
+
+## v0.8.2 — Diagnóstico de descargas
+Preserva las URLs de candidatos y el referente estándar de páginas públicas, verifica respuestas completas y pista de video MP4 antes de abrir el editor, distingue errores HTTP, contenido HTML y archivos ilegibles. Botón de MP4 público de prueba de MDN y copia del diagnóstico. No incorpora extracción de streams protegidos ni autenticación. Pendiente probar enlaces concretos del usuario y APK en dispositivo.

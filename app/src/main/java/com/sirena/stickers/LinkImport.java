@@ -1,7 +1,7 @@
 package com.sirena.stickers;
 
 import android.content.Context;
-import android.text.Html;
+import android.media.MediaMetadataRetriever;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -12,7 +12,7 @@ final class LinkImport {
     static final long MAX_FILE=50L*1024*1024;
     static final int MAX_HTML=1024*1024;
     record Candidate(String label,String url,boolean video){}
-    record Result(File file,List<Candidate> candidates){}
+    record Result(File file,List<Candidate> candidates,String pageUrl){}
     static final Pattern LINK=Pattern.compile("https://[^\\s<>\"']+",Pattern.CASE_INSENSITIVE);
     static final Pattern TAG=Pattern.compile("<(meta|video|source|img|a)\\b([^>]{0,8192})>",Pattern.CASE_INSENSITIVE);
     static final Pattern ATTR=Pattern.compile("([\\w:-]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))");
@@ -33,39 +33,68 @@ final class LinkImport {
         }
         return url;
     }
-    static Result fetch(Context c,String raw,boolean allowPage,boolean videoOnly)throws Exception{
+    static final String TEST_VIDEO="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
+    static Result fetch(Context c,String raw,boolean allowPage,boolean videoOnly,String page)throws Exception{
         File[] cached=root(c).listFiles();if(cached!=null)for(File f:cached)if(System.currentTimeMillis()-f.lastModified()>24L*60*60*1000)f.delete();
         URL url=check(raw);
         for(int redirects=0;redirects<=5;redirects++){
             HttpURLConnection conn=(HttpURLConnection)url.openConnection();
-            conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(12000);conn.setReadTimeout(20000);conn.setRequestProperty("User-Agent","StickerLab/0.8 (Android media importer)");conn.setRequestProperty("Accept",videoOnly?"video/mp4,text/html;q=0.9,*/*;q=0.1":"video/mp4,image/*,text/html;q=0.8,*/*;q=0.1");
+            conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(12000);conn.setReadTimeout(20000);conn.setRequestProperty("User-Agent","StickerLab/0.8.2 (Android media importer)");conn.setRequestProperty("Accept-Encoding","identity");String ref=referrer(page,url);if(ref!=null)conn.setRequestProperty("Referer",ref);conn.setRequestProperty("Accept",videoOnly?"video/mp4,text/html;q=0.9,*/*;q=0.1":"video/mp4,image/*,text/html;q=0.8,*/*;q=0.1");
             try{
                 int code=conn.getResponseCode();
                 if(code>=300&&code<400){String loc=conn.getHeaderField("Location");if(loc==null)throw new IOException("Redirección inválida");url=check(new URL(url,loc).toString());continue;}
-                if(code<200||code>=300)throw new IOException("El sitio no permite obtener el archivo (HTTP "+code+").");
+                if(code<200||code>=300){
+                    String reason=code==401||code==403?"El servidor no autoriza la descarga":code==404||code==410?"El enlace ya no existe o venció":code==429?"El servidor limita las solicitudes":"El servidor rechazó la solicitud";
+                    throw new IOException(reason+" (HTTP "+code+" · "+url.getHost()+").");
+                }
+                if(code==206){String range=conn.getHeaderField("Content-Range");if(range==null||!completeRange(range))throw new IOException("El servidor entregó solo una parte del video ("+url.getHost()+"). No se puede editar como archivo completo.");}
                 long length=conn.getContentLengthLong();if(length>MAX_FILE)throw new IOException("Archivo demasiado grande. Máximo 50 MB.");
                 String mime=conn.getContentType();if(mime==null)mime="";
                 try(BufferedInputStream in=new BufferedInputStream(conn.getInputStream())){
                     in.mark(128);byte[] head=new byte[32];int n=0,k;while(n<head.length&&(k=in.read(head,n,head.length-n))>0)n+=k;in.reset();
-                    String ext=kind(head,n);
+                    String ext=kind(head,n);if(ext==null&&mime.toLowerCase(Locale.ROOT).startsWith("video/mp4"))ext="mp4";
                     if(ext!=null){
                         if(videoOnly&&!ext.equals("mp4"))throw new IOException("El enlace devuelve una imagen o GIF, no un video MP4. Probá el enlace directo al video.");
                         String id=UUID.randomUUID().toString().replace("-","");File tmp=new File(root(c),id+".tmp"),dest=new File(root(c),id+"."+ext);
                         try{
                             try(OutputStream out=new FileOutputStream(tmp)){byte[] buf=new byte[65536];long total=0;while((k=in.read(buf))!=-1){total+=k;if(total>MAX_FILE)throw new IOException("Archivo demasiado grande. Máximo 50 MB.");out.write(buf,0,k);}}
-                            if(!tmp.renameTo(dest))throw new IOException("No se pudo guardar el archivo temporal");return new Result(dest,Collections.emptyList());
+                            if(length>0&&tmp.length()!=length)throw new IOException("Descarga incompleta: "+tmp.length()+" de "+length+" bytes");
+                            if(ext.equals("mp4"))validateVideo(tmp);
+                            if(!tmp.renameTo(dest))throw new IOException("No se pudo guardar el archivo temporal");return new Result(dest,Collections.emptyList(),null);
                         }finally{tmp.delete();}
                     }
                     String prefix=new String(head,0,n,StandardCharsets.US_ASCII).trim().toLowerCase(Locale.ROOT);
                     if(allowPage&&(mime.toLowerCase(Locale.ROOT).contains("html")||prefix.startsWith("<!doctype")||prefix.startsWith("<html"))){
                         ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];while(out.size()<MAX_HTML&&(k=in.read(buf,0,Math.min(buf.length,MAX_HTML-out.size())))>0)out.write(buf,0,k);
-                        return new Result(null,parse(url,new String(out.toByteArray(),StandardCharsets.UTF_8),videoOnly));
+                        return new Result(null,parse(url,new String(out.toByteArray(),StandardCharsets.UTF_8),videoOnly),url.toString());
                     }
-                    throw new IOException("No es una imagen, GIF, WebP o video MP4 compatible. Probá un enlace directo.");
+                    throw new IOException("El enlace devolvió "+(mime.isEmpty()?"un formato desconocido":mime)+" ("+url.getHost()+"), no un archivo multimedia compatible. Si es una página o un reproductor, necesitás el archivo directo.");
                 }
             }finally{conn.disconnect();}
         }
         throw new IOException("Demasiadas redirecciones");
+    }
+    static boolean completeRange(String value){
+        Matcher m=Pattern.compile("bytes\\s+0-(\\d+)/(\\d+)",Pattern.CASE_INSENSITIVE).matcher(value.trim());
+        try{return m.matches()&&Long.parseLong(m.group(1))==Long.parseLong(m.group(2))-1;}catch(NumberFormatException e){return false;}
+    }
+    static String referrer(String page,URL target){
+        if(page==null)return null;
+        try{URL u=new URL(page);if(!"https".equalsIgnoreCase(u.getProtocol())||u.getUserInfo()!=null)return null;
+            String origin=u.getProtocol()+"://"+u.getAuthority()+"/";
+            if(u.getHost().equalsIgnoreCase(target.getHost())&&u.getPort()==target.getPort())return u.toString().split("#",2)[0];
+            return origin;
+        }catch(Exception e){return null;}
+    }
+    static void validateVideo(File file)throws IOException{
+        MediaMetadataRetriever mm=new MediaMetadataRetriever();
+        try{
+            mm.setDataSource(file.getAbsolutePath());
+            String duration=mm.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+            String width=mm.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+            if(duration==null||width==null||Long.parseLong(duration)<200||Integer.parseInt(width)<1)throw new IOException("El archivo no tiene una pista de video válida");
+        }catch(RuntimeException e){throw new IOException("Se descargó el archivo, pero Android no puede leer este video MP4",e);}
+        finally{try{mm.release();}catch(Exception ignored){}}
     }
     static String kind(byte[] h,int n){
         if(n>=12&&Workshop.tag(h,0,"RIFF")&&Workshop.tag(h,8,"WEBP"))return "webp";
@@ -77,7 +106,7 @@ final class LinkImport {
     }
     static void add(Map<String,Candidate> found,URL base,String raw,String label,boolean video){
         if(raw==null||raw.length()>4096)return;
-        try{String value=Html.fromHtml(raw,Html.FROM_HTML_MODE_LEGACY).toString().trim();URL u=new URL(base,value);if(!"https".equalsIgnoreCase(u.getProtocol())||u.getUserInfo()!=null)return;String key=u.toString();if(found.size()<24)found.putIfAbsent(key,new Candidate(label,key,video));}catch(Exception ignored){}
+        try{String value=raw.replace("&amp;","&").replace("&#38;","&").replace("&#x26;","&").trim();URL u=new URL(base,value);if(!"https".equalsIgnoreCase(u.getProtocol())||u.getUserInfo()!=null)return;String key=u.toString();if(found.size()<24)found.putIfAbsent(key,new Candidate(label,key,video));}catch(Exception ignored){}
     }
     static List<Candidate> parse(URL base,String html,boolean videoOnly){
         LinkedHashMap<String,Candidate> videos=new LinkedHashMap<>(),media=new LinkedHashMap<>(),images=new LinkedHashMap<>();Matcher tags=TAG.matcher(html);
