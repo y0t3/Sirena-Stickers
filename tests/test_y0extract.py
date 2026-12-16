@@ -48,3 +48,14 @@ class SelectionTests(unittest.TestCase):
         for info in [{"is_live":True},{"_type":"playlist"},{"availability":"private"},{"formats":[f("encrypted",has_drm=True)]}]:
             with self.assertRaises(ValueError):select(info)
 if __name__=="__main__":unittest.main()
+
+# Audio-only selection: independent AAC wins; reject protected or live sources.
+from y0extract import select_audio
+_a={'url':'https://example.org/a.m4a','protocol':'https','ext':'m4a','vcodec':'none','acodec':'mp4a.40.2','abr':128}
+_v={'url':'https://example.org/v.mp4','protocol':'https','ext':'mp4','vcodec':'avc1','acodec':'mp4a.40.2','height':720}
+assert select_audio({'formats':[_v,_a]})['url']==_a['url']
+assert select_audio({'formats':[_v]})['url']==_v['url']
+for info in ({'formats':[_a],'is_live':True},{'formats':[_a],'has_drm':True},{'formats':[dict(_a,has_drm=True)]}):
+    try: select_audio(info)
+    except ValueError: pass
+    else: raise AssertionError('Protected or live audio accepted')

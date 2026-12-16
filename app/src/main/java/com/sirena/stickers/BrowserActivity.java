@@ -226,11 +226,11 @@ public final class BrowserActivity extends Activity {
         String url=web.getUrl();if(!BrowserLinks.https(url))return;
         if(protectedMedia){message("No se puede importar contenido protegido.");return;}
         boolean advanced=(BrowserLinks.videoPage(url)||audioMode&&AdvancedImport.supported(url))&&AdvancedImport.supported(url);
-        askImport(url,advanced,!advanced,advanced,0,url);
+        askImport(url,advanced,!advanced&&!(audioMode&&(BrowserLinks.directAudio(url)||BrowserLinks.directVideo(url))),advanced,0,url);
     }
     void askImport(String url,boolean advanced,boolean allowPage,boolean videoOnly,int start,String referer){
         if(busy||!BrowserLinks.https(url))return;
-        new AlertDialog.Builder(this).setTitle("Importar al editor")
+        new AlertDialog.Builder(this).setTitle(audioMode?"Obtener solo audio":"Importar al editor")
             .setMessage((start>0?"El editor comenzará en "+String.format(Locale.forLanguageTag("es-AR"),"%.1f s",start/1000.0)+".\n\n":"")+"Usá contenido propio o cuya descarga esté autorizada. No se importan cookies, cuentas ni contenido protegido.")
             .setNegativeButton("Cancelar",null).setPositiveButton("Importar",(d,w)->download(url,advanced,allowPage,videoOnly,start,referer)).show();
     }
@@ -246,7 +246,7 @@ public final class BrowserActivity extends Activity {
             try{
                 if(audioMode){
                     if(advanced||!allowPage||BrowserLinks.directAudio(url)||BrowserLinks.directVideo(url))file=AudioImport.get(this,url,advanced,referer,stop,t->showProgress(dialog,stop,t));
-                    else{result=LinkImport.fetch(this,url,true,true,referer,stop,t->showProgress(dialog,stop,t));if(result.file()!=null){File video=result.file();try{file=File.createTempFile("audio-", ".tmp",AudioImport.root(this));File audio=new File(AudioImport.root(this),java.util.UUID.randomUUID().toString().replace("-","")+".audio");try{AudioImport.separate(video,audio,stop);file.delete();file=audio;}catch(Exception ex){audio.delete();file.delete();file=null;throw ex;}}finally{video.delete();}}}
+                    else{result=LinkImport.fetch(this,url,true,true,referer,stop,t->showProgress(dialog,stop,t));if(result.file()!=null){File video=result.file();try{File audio=new File(AudioImport.root(this),java.util.UUID.randomUUID().toString().replace("-","")+".audio");try{AudioImport.separate(video,audio,stop);file=audio;}catch(Exception ex){audio.delete();file=null;throw ex;}}finally{video.delete();}}}
                 }else if(advanced)file=AdvancedImport.get(this,url,stop,t->showProgress(dialog,stop,t));
                 else{result=LinkImport.fetch(this,url,allowPage,videoOnly,referer,stop,t->showProgress(dialog,stop,t));file=result.file();}
             }catch(Exception|LinkageError ex){error=ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage();}

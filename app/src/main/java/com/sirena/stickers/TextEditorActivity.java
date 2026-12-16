@@ -15,7 +15,7 @@ public final class TextEditorActivity extends Activity {
     final ExecutorService worker=Executors.newSingleThreadExecutor();
     EditText phrase,name;Spinner palette,position,effect,font,background;SeekBar size,duration;
     CheckBox border,depth,shadow;TextView status,sizeLabel,durationLabel;Button generate,save;ImageView preview;
-    Drawable drawable;byte[] result;boolean working;int revision;
+    Drawable drawable;byte[] result,resultSound;boolean working;int revision; android.net.Uri audioUri; int audioToken; AudioActions.Player player; TextView audioStatus,audioStartLabel,audioLengthLabel,audioDelayLabel,audioVolumeLabel; SeekBar audioStart,audioLength,audioDelay,audioVolume; Button listen;
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     TextView label(String s,int sp,int color){TextView t=new TextView(this);t.setText(s);Brand.type(t,sp,sp>=19);t.setTextColor(color);return t;}
     GradientDrawable bg(int c){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(14));return g;}
@@ -26,7 +26,7 @@ public final class TextEditorActivity extends Activity {
     Spinner choices(LinearLayout l,String title,String[] values){l.addView(label(title,14,MUTED));Spinner s=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,values);a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(a);l.addView(s,new LinearLayout.LayoutParams(-1,dp(46)));return s;}
     CheckBox check(LinearLayout l,String s,boolean value){CheckBox b=new CheckBox(this);b.setText(s);b.setTextColor(WHITE);b.setChecked(value);l.addView(b);return b;}
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);FontCatalog.init(this);
+        super.onCreate(state);FontCatalog.init(this);player=new AudioActions.Player(this);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(android.graphics.Color.TRANSPARENT);LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);setContentView(Brand.fixed(this,scroll));
         root.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(root,10);root.addView(label("Solo texto",27,WHITE));root.addView(label("Frases, memes y texto animado.",15,MUTED));space(root,12);
         LinearLayout content=panel(root,"1. Escribí");
@@ -41,10 +41,26 @@ public final class TextEditorActivity extends Activity {
         LinearLayout motion=panel(root,"3. Animación");effect=choices(motion,"Efecto",TextSticker.EFFECTS);
         durationLabel=label("Duración: 2,0 s",14,WHITE);motion.addView(durationLabel);duration=new SeekBar(this);duration.setMax(20);duration.setProgress(10);motion.addView(duration);
         motion.addView(label("Estático no necesita duración. Los efectos se repiten en bucle.",12,MUTED));
-        LinearLayout out=panel(root,"4. Vista previa");
+        LinearLayout audio=panel(root,"4. Sonido");
+        audioStatus=label("Sin sonido",13,MUTED);audio.addView(audioStatus);
+        button(audio,"Buscar audio en Internet",v->{if(!working)AudioActions.internet(this);});
+        button(audio,"Elegir audio del celular",v->{if(!working)AudioActions.local(this);});
+        button(audio,"Mis audios",v->{if(!working)AudioActions.library(this);});
+        button(audio,"Efectos sonoros",v->{if(!working)chooseEffect();});
+        button(audio,"Quitar sonido",v->{if(!working){audioToken++;audioUri=null;audioStatus.setText("Sin sonido");invalidateResult();}});
+        audioStartLabel=label("",14,WHITE);audio.addView(audioStartLabel);audioStart=new SeekBar(this);audioStart.setMax(0);audio.addView(audioStart);
+        audioLengthLabel=label("",14,WHITE);audio.addView(audioLengthLabel);audioLength=new SeekBar(this);audioLength.setMax(98);audioLength.setProgress(98);audio.addView(audioLength);
+        audioDelayLabel=label("",14,WHITE);audio.addView(audioDelayLabel);audioDelay=new SeekBar(this);audioDelay.setMax(97);audio.addView(audioDelay);
+        audioVolumeLabel=label("",14,WHITE);audio.addView(audioVolumeLabel);audioVolume=new SeekBar(this);audioVolume.setMax(150);audioVolume.setProgress(100);audio.addView(audioVolume);
+        SeekBar.OnSeekBarChangeListener soundSliders=new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){updateAudioLabels();if(user)invalidateResult();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}};
+        for(SeekBar b:new SeekBar[]{audioStart,audioLength,audioDelay,audioVolume})b.setOnSeekBarChangeListener(soundSliders);
+        button(audio,"Escuchar recorte",v->{if(!working)player.sample(worker,audioUri,audioStart.getProgress()*100,selectedLength(),audioVolume.getProgress(),audioStatus::setText);});
+        button(audio,"Guardar recorte en Mis audios",v->{if(!working)AudioActions.save(this,worker,audioUri,audioStart.getProgress()*100,selectedLength(),audioVolume.getProgress(),audioStatus::setText);});
+        updateAudioLabels();
+        LinearLayout out=panel(root,"5. Vista previa");
         preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setBackground(new Checker());out.addView(preview,new LinearLayout.LayoutParams(-1,dp(260)));
         status=label("Generá la vista previa antes de guardar.",13,MUTED);out.addView(status);space(out,8);
-        generate=button(out,"Generar vista previa",v->generate());save=button(out,"Guardar sticker",v->save());save.setEnabled(false);
+        generate=button(out,"Generar vista previa",v->generate());listen=button(out,"Reproducir sticker con sonido",v->{if(resultSound!=null)player.bytes(resultSound,()->{if(drawable instanceof AnimatedImageDrawable a){a.stop();a.start();}},audioStatus::setText);});listen.setEnabled(false);save=button(out,"Guardar sticker",v->save());save.setEnabled(false);
         Button back=button(root,"Volver",v->finish());back.setBackground(bg(Brand.INK));
         if(getIntent().getBooleanExtra("meme",false)){palette.setSelection(5);font.setSelection(3);background.setSelection(1);border.setChecked(false);depth.setChecked(false);}
         if(state!=null){background.setSelection(state.getInt("background",0));phrase.setText(state.getString("phrase",""));name.setText(state.getString("name",""));palette.setSelection(state.getInt("palette"));font.setSelection(state.getInt("font"));position.setSelection(state.getInt("position",1));size.setProgress(state.getInt("size",58));effect.setSelection(state.getInt("effect"));duration.setProgress(state.getInt("duration",10));border.setChecked(state.getBoolean("border",true));depth.setChecked(state.getBoolean("depth",true));shadow.setChecked(state.getBoolean("shadow",false));}
@@ -55,30 +71,36 @@ public final class TextEditorActivity extends Activity {
         SeekBar.OnSeekBarChangeListener slider=new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){updateLabels();if(user)invalidateResult();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}};
         size.setOnSeekBarChangeListener(slider);duration.setOnSeekBarChangeListener(slider);updateLabels();
     }
+    int selectedLength(){return audioLength.getProgress()==98?9800:Math.max(1,audioLength.getProgress())*100;}
+    void updateAudioLabels(){if(audioStart==null||audioVolume==null)return;audioStartLabel.setText("Inicio del audio: "+audioStart.getProgress()/10f+" s");audioLengthLabel.setText("Duración: "+(audioLength.getProgress()==98?"automática":selectedLength()/1000f+" s"));audioDelayLabel.setText("Retraso: "+audioDelay.getProgress()/10f+" s");audioVolumeLabel.setText("Volumen: "+audioVolume.getProgress()+"%");}
+    void selectAudio(AudioActions.Pick pick){audioUri=pick.uri();audioStatus.setText(pick.label());audioStart.setMax(0);audioStart.setProgress(0);invalidateResult();int token=++audioToken;worker.execute(()->{int len=AudioActions.duration(this,pick.uri());runOnUiThread(()->{if(isDestroyed()||token!=audioToken)return;audioStart.setMax(Math.max(0,(len-100)/100));audioStart.setProgress(Math.min(audioStart.getMax(),Math.max(0,pick.start()/100)));audioStatus.setText(pick.label()+(len>0?" · "+len/1000f+" s":""));updateAudioLabels();});});}
+    void chooseEffect(){String[] names={"Campanita","Aplauso corto","Golpe cómico","Éxito"};new AlertDialog.Builder(this).setTitle("Efectos sonoros").setItems(names,(d,i)->{try{java.io.File file=new java.io.File(getCacheDir(),"text-effect-"+i+".wav");StickerSound.effect(file,i);selectAudio(new AudioActions.Pick(android.net.Uri.fromFile(file),names[i],0));}catch(Exception ex){audioStatus.setText("No se pudo preparar el efecto");}}).setNegativeButton("Cancelar",null).show();}
+    @Override protected void onActivityResult(int req,int res,android.content.Intent data){super.onActivityResult(req,res,data);if(res!=RESULT_OK)return;try{AudioActions.Pick pick=AudioActions.result(this,req,data);if(pick!=null)selectAudio(pick);}catch(Exception ex){audioStatus.setText(ex.getMessage());}}
     void updateLabels(){sizeLabel.setText("Tamaño: "+(42+size.getProgress())+"%");durationLabel.setText("Duración: "+String.format(java.util.Locale.forLanguageTag("es-AR"),"%.1f",(10+duration.getProgress())/10f)+" s");duration.setEnabled(effect.getSelectedItemPosition()!=0);}
-    void invalidateResult(){revision++;result=null;if(save!=null)save.setEnabled(false);if(drawable instanceof AnimatedImageDrawable a)a.stop();drawable=null;if(preview!=null)preview.setImageDrawable(null);if(status!=null)status.setText("Generá la vista previa para comprobar los cambios.");}
+    void invalidateResult(){revision++;result=null;resultSound=null;if(player!=null)player.stop();if(listen!=null)listen.setEnabled(false);if(save!=null)save.setEnabled(false);if(drawable instanceof AnimatedImageDrawable a)a.stop();drawable=null;if(preview!=null)preview.setImageDrawable(null);if(status!=null)status.setText("Generá la vista previa para comprobar los cambios.");}
     void generate(){
         if(working)return;String text=phrase.getText().toString().trim();if(text.isEmpty()){phrase.setError("Escribí una frase");return;}
         final int rev=revision;TextSticker.Options o=new TextSticker.Options(text,palette.getSelectedItemPosition(),position.getSelectedItemPosition(),42+size.getProgress(),effect.getSelectedItemPosition(),1000+duration.getProgress()*100,font.getSelectedItemPosition(),border.isChecked(),depth.isChecked(),shadow.isChecked(),background.getSelectedItemPosition());
+        final android.net.Uri source=audioUri;final int start=audioStart.getProgress()*100,length=selectedLength(),delay=audioDelay.getProgress()*100,volume=audioVolume.getProgress();player.stop();
         working=true;generate.setEnabled(false);save.setEnabled(false);status.setText("Generando…");
         worker.execute(()->{try{
-            byte[] bytes=TextSticker.create(o);Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(bytes)));
+            byte[] bytes=TextSticker.create(o);int ms=Workshop.webpDuration(bytes);int window=ms>0?Math.min(9800,ms):9800;byte[] sound=source==null?null:StickerSound.createEdited(this,source,start,Math.min(length,window-delay),delay,volume,1f,Integer.MAX_VALUE);Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(bytes)));
             runOnUiThread(()->{if(isDestroyed())return;working=false;generate.setEnabled(true);if(revision!=rev){status.setText("Los ajustes cambiaron. Volvé a generar.");return;}
-                if(drawable instanceof AnimatedImageDrawable a)a.stop();drawable=d;result=bytes;preview.setImageDrawable(d);
+                if(drawable instanceof AnimatedImageDrawable a)a.stop();drawable=d;result=bytes;resultSound=sound;listen.setEnabled(sound!=null);preview.setImageDrawable(d);
                 if(d instanceof AnimatedImageDrawable a){a.setRepeatCount(AnimatedImageDrawable.REPEAT_INFINITE);a.start();}
                 status.setText((d instanceof AnimatedImageDrawable?"Animado":"Estático")+" · "+(bytes.length/1024)+" KB · 512 × 512");save.setEnabled(true);
             });
         }catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;working=false;generate.setEnabled(true);status.setText(e.getMessage()==null?"No se pudo generar":e.getMessage());});}});
     }
     void save(){
-        if(working||result==null)return;final byte[] bytes=result;String n=name.getText().toString().trim();if(n.isEmpty())n=phrase.getText().toString().trim().replace('\n',' ');if(n.length()>128)n=n.substring(0,128);final String label=n;
+        if(working||result==null)return;final byte[] bytes=result;final byte[] audio=resultSound;String n=name.getText().toString().trim();if(n.isEmpty())n=phrase.getText().toString().trim().replace('\n',' ');if(n.length()>128)n=n.substring(0,128);final String label=n;
         working=true;generate.setEnabled(false);save.setEnabled(false);status.setText("Guardando…");
-        worker.execute(()->{try{SingleStore.save(this,label,bytes);runOnUiThread(()->{if(!isDestroyed()){Toast.makeText(this,"Sticker guardado en Mis stickers",Toast.LENGTH_SHORT).show();finish();}});}catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;working=false;generate.setEnabled(true);save.setEnabled(result!=null);status.setText(e.getMessage());});}});
+        worker.execute(()->{try{SingleStore.save(this,label,bytes,audio);runOnUiThread(()->{if(!isDestroyed()){Toast.makeText(this,"Sticker guardado en Mis stickers",Toast.LENGTH_SHORT).show();finish();}});}catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;working=false;generate.setEnabled(true);save.setEnabled(result!=null);status.setText(e.getMessage());});}});
     }
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("background",background.getSelectedItemPosition());b.putString("phrase",phrase.getText().toString());b.putString("name",name.getText().toString());b.putInt("palette",palette.getSelectedItemPosition());b.putInt("font",font.getSelectedItemPosition());b.putInt("position",position.getSelectedItemPosition());b.putInt("size",size.getProgress());b.putInt("effect",effect.getSelectedItemPosition());b.putInt("duration",duration.getProgress());b.putBoolean("border",border.isChecked());b.putBoolean("depth",depth.isChecked());b.putBoolean("shadow",shadow.isChecked());}
-    @Override protected void onPause(){super.onPause();if(drawable instanceof AnimatedImageDrawable a)a.stop();}
+    @Override protected void onPause(){super.onPause();player.stop();if(drawable instanceof AnimatedImageDrawable a)a.stop();}
     @Override protected void onResume(){super.onResume();if(drawable instanceof AnimatedImageDrawable a)a.start();}
-    @Override protected void onDestroy(){if(drawable instanceof AnimatedImageDrawable a)a.stop();worker.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){player.stop();if(drawable instanceof AnimatedImageDrawable a)a.stop();worker.shutdownNow();super.onDestroy();}
     final class Checker extends Drawable{
         final Paint p=new Paint();
         @Override public void draw(Canvas c){Rect r=getBounds();int tile=dp(12);for(int y=r.top;y<r.bottom;y+=tile)for(int x=r.left;x<r.right;x+=tile){p.setColor((((x-r.left)/tile+(y-r.top)/tile)&1)==0?0xff4c3859:0xff34263e);c.drawRect(x,y,Math.min(x+tile,r.right),Math.min(y+tile,r.bottom),p);}}

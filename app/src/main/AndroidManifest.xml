@@ -7,7 +7,8 @@
         <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="image/*"/><data android:mimeType="video/*"/></intent-filter><intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter></activity>
         <activity android:name=".EditorActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>
         <activity android:name=".BrowserActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>
-        <activity android:name=".TextEditorActivity" android:exported="false"/>
+        <activity android:name=".AudioLibraryActivity" android:exported="false"/>
+        <activity android:name=".TextEditorActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>
         <activity android:name=".MotionLibraryActivity" android:exported="false"/>
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="subject_segment"/>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="com.sirena.stickers.camera" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/camera_paths"/></provider>
