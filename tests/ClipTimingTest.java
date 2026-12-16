@@ -19,6 +19,15 @@ public class ClipTimingTest {
         eq(ClipTiming.visiblePosition(5000,15000,6000,5000,1500,1500,false),6000);
         eq(ClipTiming.visiblePosition(5000,15000,6000,5900,1100,0,true),6000);
         eq(ClipTiming.visiblePosition(0,10000,9000,0,11000,11000,true),10000);
+        // Up-to-here: preserve the watched prefix and choose a trailing legal clip.
+        eq(ClipTiming.boundedEnd(191000,141200,200),141200);
+        eq(ClipTiming.trailingStart(141200,10000),131200);
+        eq(ClipTiming.boundedEnd(191000,0,200),191000);
+        eq(ClipTiming.boundedEnd(191000,200000,200),191000);
+        eq(ClipTiming.trailingStart(1800,10000),0);
+        eq(ClipTiming.audioEnd(191000,141253),141200);
+        eq(ClipTiming.audioLength(9800,140000,141200),1200);
+        eq(ClipTiming.audioLength(9800,140000,0),9800);
         System.out.println("ClipTiming: trim, speed and live playhead tests OK");
     }
 }
