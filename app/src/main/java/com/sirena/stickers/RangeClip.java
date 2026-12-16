@@ -28,7 +28,9 @@ final class RangeClip {
             mux.stop();started=false;mux.release();mux=null;
             AdvancedImport.canceled(stop);LinkImport.validateVideo(out);
             if(audio>=0&&!AdvancedImport.hasAudio(out))throw new IOException("Se perdió el sonido");
-            int origin=(int)(base/1000);ok=true;return new Result(out,Math.max(0,from-origin),until-origin);
+            int origin=(int)(base/1000),low=Math.max(0,from-origin),high=until-origin;
+            MediaMetadataRetriever mm=new MediaMetadataRetriever();try{mm.setDataSource(out.getAbsolutePath());String d=mm.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);if(d==null||Long.parseLong(d)<high-100L)throw new IOException("El recorte no conserva el final");android.graphics.Bitmap frame=mm.getScaledFrameAtTime(low*1000L,MediaMetadataRetriever.OPTION_CLOSEST,96,96);if(frame==null)throw new IOException("No se pudo decodificar el recorte");frame.recycle();}finally{try{mm.release();}catch(Exception ignored){}}
+            ok=true;return new Result(out,low,high);
         }finally{e.release();if(mux!=null){if(started)try{mux.stop();}catch(Exception ignored){}mux.release();}if(!ok)out.delete();}
     }
     static long write(MediaExtractor e,MediaMuxer mux,int track,long base,long end,AtomicBoolean stop)throws Exception{

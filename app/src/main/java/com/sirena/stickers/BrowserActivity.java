@@ -279,7 +279,7 @@ public final class BrowserActivity extends Activity {
                 if(isDestroyed()||isFinishing()){if(output!=null)output.delete();return;}
                 dialog.dismiss();progress=null;cancel=null;busy=false;updateButtons();
                 if(stop.get()){if(output!=null)output.delete();return;}
-                if(output!=null){markedStart=-1;markedMedia="";updateButtons();pauseWebMedia();if(audioMode){setResult(RESULT_OK,new Intent().putExtra("audio_id",output.getName()).putExtra("range_start_ms",rangeStart).putExtra("end_position_ms",rangeEnd));finish();}else startActivity(new Intent(this,EditorActivity.class).putExtra("download_id",output.getName()).putExtra("range_start_ms",rangeStart).putExtra("end_position_ms",rangeEnd).putExtra("range_cropped",trimmed));return;}
+                if(output!=null){if(!audioMode&&rangeEnd>rangeStart&&!trimmed)Toast.makeText(this,"La fuente completa se conserva; el editor solo muestra el tramo elegido.",Toast.LENGTH_LONG).show();markedStart=-1;markedMedia="";updateButtons();pauseWebMedia();if(audioMode){setResult(RESULT_OK,new Intent().putExtra("audio_id",output.getName()).putExtra("range_start_ms",rangeStart).putExtra("end_position_ms",rangeEnd));finish();}else startActivity(new Intent(this,EditorActivity.class).putExtra("download_id",output.getName()).putExtra("range_start_ms",rangeStart).putExtra("end_position_ms",rangeEnd).putExtra("range_cropped",trimmed));return;}
                 if(found!=null&&!found.candidates().isEmpty()){
                     String[] items=new String[found.candidates().size()];for(int i=0;i<items.length;i++)items[i]=found.candidates().get(i).label();
                     new AlertDialog.Builder(this).setTitle("Archivos encontrados").setItems(items,(d,i)->{
