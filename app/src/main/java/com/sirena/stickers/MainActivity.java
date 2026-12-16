@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
         content.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(content,14);heading("¿Qué hacemos hoy?","Tu laboratorio de memes.");
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Desde galería","Fotos, videos, GIF y stickers",Brand.CYAN,v->workshopOptions("*/*"));tile(r,"↗","Desde Internet","Navegador y enlaces",Brand.PINK,v->linkDialog(""));content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"📷","Cámara","Tomar una foto",Brand.YELLOW,v->takePhoto());tile(r2,"T","Solo texto","Frases y memes",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class)));content.addView(r2);space(content,14);
-        TextView footer=text("Y0sTick3r · by Guiy0t3 · v2.0.1",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        TextView footer=text("Y0sTick3r · by Guiy0t3 · v2.1.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
     }
     void renderSingles(){
         List<SingleStore.Item> singles=SingleStore.list(this);heading("Mis stickers",singles.size()+" creaciones · Tu colección personal");

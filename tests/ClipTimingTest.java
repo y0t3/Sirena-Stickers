@@ -28,6 +28,10 @@ public class ClipTimingTest {
         eq(ClipTiming.audioEnd(191000,141253),141200);
         eq(ClipTiming.audioLength(9800,140000,141200),1200);
         eq(ClipTiming.audioLength(9800,140000,0),9800);
+        eq(ClipTiming.moveStart(324000,350000,324000,10000),340000);
+        eq(ClipTiming.moveStart(348000,350000,324000,10000),348000);
+        eq(ClipTiming.moveEnd(360000,340000,350000,10000),350000);
+        eq(ClipTiming.moveEnd(340000,340000,350000,10000),340200);
         System.out.println("ClipTiming: trim, speed and live playhead tests OK");
     }
 }

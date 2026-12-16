@@ -30,7 +30,7 @@ final class AudioActions {
     static void local(Activity a){a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE),LOCAL);}
     static Pick result(Activity a,int req,Intent data)throws Exception{
         if(data==null)return null;
-        if(req==INTERNET)return new Pick(Uri.fromFile(AudioImport.file(a,data.getStringExtra("audio_id"))),"Audio de Internet",data.getIntExtra("initial_position_ms",0),data.getIntExtra("end_position_ms",0));
+        if(req==INTERNET)return new Pick(Uri.fromFile(AudioImport.file(a,data.getStringExtra("audio_id"))),"Audio de Internet",data.getIntExtra("range_start_ms",data.getIntExtra("initial_position_ms",0)),data.getIntExtra("end_position_ms",0));
         if(req==LIBRARY){File source=AudioStore.file(a,data.getStringExtra("library_id"));if(!source.isFile())throw new IOException("El audio ya no existe");
             File copy=File.createTempFile("library-", ".opus",a.getCacheDir());try(InputStream in=new FileInputStream(source)){PackStore.write(copy,PackStore.read(in,StickerSound.MAX));}return new Pick(Uri.fromFile(copy),data.getStringExtra("library_name"),0);}
         if(req==LOCAL&&data.getData()!=null){try{a.getContentResolver().takePersistableUriPermission(data.getData(),Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}return new Pick(data.getData(),"Audio del celular",0);}
