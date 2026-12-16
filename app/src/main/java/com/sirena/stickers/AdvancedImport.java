@@ -50,7 +50,7 @@ final class AdvancedImport {
         File v=new File(LinkImport.root(c),id+".video.tmp"),a=new File(LinkImport.root(c),id+".audio.tmp"),out=new File(LinkImport.root(c),id+".mp4");
         boolean ok=false;
         try{
-            status.update("Descargando video · "+info.getInt("height")+"p…");
+            int h=info.optInt("height",0);status.update(h>0?"Descargando video · altura "+h+" px…":"Descargando video…");
             copy(info.getString("video"),raw,v,LinkImport.MAX_FILE,stop);
             String audio=info.optString("audio","");
             if(!audio.isEmpty()){
@@ -60,6 +60,7 @@ final class AdvancedImport {
             }else if(!v.renameTo(out))throw new IOException("No se pudo guardar el video");
             canceled(stop);if(out.length()>LinkImport.MAX_FILE)throw new IOException("El archivo supera 50 MB");
             LinkImport.validateVideo(out);
+            if(info.optBoolean("verify_tracks")){status.update("Comprobando formato de Instagram…");verifyInstagramTracks(out,stop); }
             if(info.optBoolean("has_audio")&&!hasAudio(out))throw new IOException("El archivo no contiene la pista de audio esperada");
             MediaMetadataRetriever mm=new MediaMetadataRetriever();
             try{mm.setDataSource(out.getAbsolutePath());String d=mm.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);if(d!=null&&Long.parseLong(d)>180000)throw new IOException("El video supera los 3 minutos");}finally{try{mm.release();}catch(Exception ignored){}}
@@ -80,6 +81,28 @@ final class AdvancedImport {
                 return;
             }finally{conn.disconnect();}
         }throw new IOException("Demasiadas redirecciones");
+    }
+    static void verifyInstagramTracks(File file,AtomicBoolean stop)throws Exception{
+        MediaExtractor e=new MediaExtractor();
+        try{
+            e.setDataSource(file.getAbsolutePath());int vi=track(e,"video/avc");
+            MediaFormat format=e.getTrackFormat(vi);int w=format.getInteger(MediaFormat.KEY_WIDTH),h=format.getInteger(MediaFormat.KEY_HEIGHT);
+            if(w<1||h<1||Math.min(w,h)>1080||Math.max(w,h)>1920)throw new IOException("Instagram: dimensiones fuera de límite ("+w+" × "+h+")");
+            for(int i=0;i<e.getTrackCount();i++){
+                MediaFormat mf=e.getTrackFormat(i);String mime=mf.getString(MediaFormat.KEY_MIME);
+                if(mime!=null&&mime.startsWith("audio/")&&!mime.equals("audio/mp4a-latm"))throw new IOException("Instagram: el audio no es AAC compatible");
+                if(mime!=null&&(mime.startsWith("audio/")||mime.startsWith("video/"))){
+                    e.selectTrack(i);try{if((e.getSampleFlags()&MediaExtractor.SAMPLE_FLAG_ENCRYPTED)!=0)throw new IOException("Contenido protegido no compatible");}finally{e.unselectTrack(i);}
+                }
+            }
+        }finally{e.release();}
+        canceled(stop);MediaMetadataRetriever mm=new MediaMetadataRetriever();
+        try{
+            mm.setDataSource(file.getAbsolutePath());
+            android.graphics.Bitmap frame=mm.getScaledFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,128,128);
+            if(frame==null)throw new IOException("Android no pudo decodificar el video de Instagram");
+            frame.recycle();
+        }finally{try{mm.release();}catch(Exception ignored){}}
     }
     static int track(MediaExtractor e,String kind)throws IOException{for(int i=0;i<e.getTrackCount();i++){String mime=e.getTrackFormat(i).getString(MediaFormat.KEY_MIME);if(mime!=null&&mime.equals(kind))return i;}throw new IOException("Pista incompatible: "+kind);}
     static boolean hasAudio(File file){MediaExtractor e=new MediaExtractor();try{e.setDataSource(file.getAbsolutePath());for(int i=0;i<e.getTrackCount();i++){String mime=e.getTrackFormat(i).getString(MediaFormat.KEY_MIME);if(mime!=null&&mime.startsWith("audio/"))return true;}}catch(Exception ignored){}finally{e.release();}return false;}

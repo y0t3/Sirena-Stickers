@@ -100,3 +100,6 @@ Corrección de compilación v1.2.0: el runner no pudo resolver el plugin Chaquop
 
 ## v1.2.1 — Enlaces de Instagram
 Normaliza URLs HTTPS de reels/publicaciones individuales, elimina parámetros de seguimiento y admite redirecciones públicas de /share/ que permanecen en Instagram y llegan a una publicación. Si se exige login, no se intenta eludirlo. El fallo comunicado («No suitable extractor found») es compatible con un enlace de formato no reconocido; no se conoce la URL exacta. Se mantienen yt-dlp y la ruta de descarga de v1.2.0. Se agregan pruebas sin red de reconocimiento de URL y selección de extractores. Validación real en dispositivo pendiente.
+
+## v1.2.2 — Formatos verticales de Instagram
+Se conserva el selector existente y se añade un fallback específico de Instagram para MP4 HTTPS directos sin manifiesto ni DRM, con metadatos de codec ausentes y dimensiones de hasta 1080 × 1920 (ambas orientaciones). Prioriza lado corto hasta 720; Android verifica H.264, AAC si hay audio, dimensiones reales y decodifica un fotograma antes de abrir el editor. Se mantienen 50 MB/180 s. Diagnóstico técnico sin URLs de formatos rechazados. Pruebas de selección ampliadas; prueba en dispositivo pendiente. No modifica el tratamiento de restricciones de acceso.

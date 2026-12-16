@@ -16,35 +16,75 @@ def video(f):
 def audio(f):
     return direct(f) and (f.get("acodec") or "").lower().startswith(("mp4a", "aac"))
 
+def instagram_mp4(f):
+    # Metadata from Instagram's direct video_versions may omit codecs.
+    # A fallback file is checked by Android before opening the editor.
+    if not direct(f) or f.get("ext") != "mp4":
+        return False
+    vc = (f.get("vcodec") or "").lower()
+    ac = (f.get("acodec") or "").lower()
+    if vc not in ("", "unknown") and not vc.startswith(("avc", "h264")):
+        return False
+    if ac not in ("", "unknown", "none") and not ac.startswith(("mp4a", "aac")):
+        return False
+    w, h = f.get("width") or 0, f.get("height") or 0
+    if w < 0 or h < 0 or max(w, h) > 1920 or (w and h and min(w,h) > 1080):
+        return False
+    return True
+
+def describe_formats(formats):
+    # No source URLs, tokens or headers in the report.
+    rows = []
+    for f in formats[:8]:
+        rows.append("{} {}x{} {} / {} {}{}".format(
+            f.get("ext") or "?", f.get("width") or "?", f.get("height") or "?",
+            f.get("vcodec") or "?", f.get("acodec") or "?",
+            f.get("protocol") or "?", " protegido" if f.get("has_drm") else ""))
+    return "; ".join(rows) or "sin formatos"
+
 def select(info):
     if info.get("_type") in ("playlist", "multi_video") or info.get("is_live"):
         raise ValueError("Solo se admite un video individual, no emisiones ni listas.")
-    if info.get("availability") in ("private", "premium_only", "subscriber_only", "needs_auth"):
+    if info.get("has_drm") or info.get("availability") in ("private", "premium_only", "subscriber_only", "needs_auth"):
         raise ValueError("El contenido requiere acceso autorizado por la plataforma.")
     duration = info.get("duration")
     if duration is not None and duration > 180:
         raise ValueError("Elegí un video de hasta 3 minutos para crear stickers.")
     formats = info.get("formats") or [info]
+    instagram = (info.get("extractor_key") or info.get("extractor") or "").lower() == "instagram"
+    fallback = False
     combined = [f for f in formats if video(f) and audio(f)]
     silent = [f for f in formats if video(f) and f.get("acodec") == "none"]
     separate = [f for f in formats if audio(f) and f.get("vcodec") == "none" and f.get("ext") in ("m4a", "mp4")]
     def rank(f):
         return (f.get("height") or 0, f.get("tbr") or 0)
+    # For Instagram, preserve the normal route when it finds a complete file.
+    # Otherwise consider progressive MP4s with missing metadata or portrait/1080p dimensions.
+    progressive = [f for f in formats if instagram and instagram_mp4(f)
+                   and (f.get("acodec") or "").lower() != "none"]
+    def portrait_rank(f):
+        w, h = f.get("width") or 0, f.get("height") or 0
+        short = min(w,h) if w and h else 0
+        return (bool(short and short <= 720), bool(short), short, f.get("tbr") or 0)
     if combined:
         v = max(combined, key=rank)
         a = None
+    elif progressive:
+        v = max(progressive, key=portrait_rank)
+        a = None
+        fallback = True
     elif silent:
         v = max(silent, key=rank)
         a = max(separate, key=lambda f: f.get("abr") or f.get("tbr") or 0) if separate else None
         if not a and any(f.get("acodec") not in (None, "none") for f in formats):
             raise ValueError("El audio disponible no es AAC directo compatible.")
     else:
-        raise ValueError("No hay MP4 H.264 directo compatible (hasta 720p).")
+        raise ValueError("No hay MP4 directo compatible. Formatos detectados: " + describe_formats(formats))
     limit = 50 * 1024 * 1024
     if sum((f.get("filesize") or f.get("filesize_approx") or 0) for f in (v, a) if f) > limit:
         raise ValueError("El archivo supera 50 MB.")
-    return {"video": v["url"], "audio": a["url"] if a else "", "height": v["height"],
-            "has_audio": bool(a or audio(v)), "duration": duration}
+    return {"video": v["url"], "audio": a["url"] if a else "", "height": v.get("height") or 0,
+            "has_audio": bool(a or audio(v)), "duration": duration, "verify_tracks": fallback}
 
 ALLOWED_EXTRACTORS = ["(?i)youtube", "(?i)instagram", "(?i)tiktok",
                       "(?i)facebook", "(?i)twitter", "(?i)reddit",

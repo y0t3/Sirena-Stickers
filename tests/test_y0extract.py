@@ -16,6 +16,20 @@ class SelectionTests(unittest.TestCase):
     def test_separate(self):
         result=select({"formats":[f("v",acodec="none"),f("a",height=0,vcodec="none",ext="m4a")]})
         self.assertEqual(result["audio"],"https://example.com/a")
+    def test_instagram_portrait(self):
+        result=select({"extractor_key":"Instagram","formats":[f("1080portrait",1920,width=1080),f("720portrait",1280,width=720)]})
+        self.assertEqual(result["video"],"https://example.com/720portrait")
+        self.assertTrue(result["verify_tracks"])
+    def test_instagram_unknown_codecs(self):
+        result=select({"extractor_key":"Instagram","formats":[f("unknown",1280,vcodec=None,acodec=None,width=720)]})
+        self.assertTrue(result["verify_tracks"])
+        self.assertFalse(result["has_audio"])
+        result=select({"extractor_key":"Instagram","formats":[f("nodim",None,vcodec=None,acodec=None)]})
+        self.assertEqual(result["height"],0)
+    def test_instagram_fallback_still_rejects_protection(self):
+        for fmt in [f("drm",1280,width=720,has_drm=True),f("manifest",1280,width=720,manifest_url="https://example.com/manifest"),f("hevc",1280,width=720,vcodec="hevc"),f("4k",3840,width=2160),f("bad_audio",1280,width=720,acodec="opus")]:
+            with self.assertRaises(ValueError):select({"extractor_key":"Instagram","formats":[fmt]})
+        with self.assertRaises(ValueError):select({"extractor_key":"Instagram","has_drm":True,"formats":[f("v")]})
     def test_extractors_recognize_standard_urls(self):
         import yt_dlp
         with yt_dlp.YoutubeDL({"quiet": True, "allowed_extractors": ALLOWED_EXTRACTORS}) as ydl:
