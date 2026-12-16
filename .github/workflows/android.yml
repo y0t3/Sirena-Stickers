@@ -82,6 +82,9 @@ jobs:
           for asset in y0t3_banner.webp y0t3_splash.webp y0_wallpaper.webp y0t3_icon.png; do
             test -s "app/src/main/res/drawable-nodpi/$asset" || { echo "::error::Falta imagen de marca $asset"; exit 1; }
           done
+      - name: Verificar fuentes y licencias
+        run: |
+          python3 tests/test_fonts.py
       - name: Compilar APK y validar código
         run: gradle --no-daemon :app:assembleDebug :app:lintDebug
       - name: Verificar certificado de la APK
@@ -99,11 +102,11 @@ jobs:
         if: failure()
         run: |
           find app/build -name 'lint-results-debug.txt' -exec cat {} \; 2>/dev/null || true
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Y0sTick3r-1.5.0.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Y0sTick3r-1.6.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Y0sTick3r-1.5.0
-          path: Y0sTick3r-1.5.0.apk
+          name: Y0sTick3r-1.6.0
+          path: Y0sTick3r-1.6.0.apk
       - name: Limpiar archivo de firma
         if: always()
         run: rm -f "$RUNNER_TEMP/stickerlab.p12"

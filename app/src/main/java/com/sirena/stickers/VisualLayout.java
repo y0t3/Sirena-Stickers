@@ -29,9 +29,10 @@ final class VisualLayout {
     }
     static float defaultY(int pos){return pos==0?.14f:pos==1?.5f:.84f;}
     static float clamp(float f,float lo,float hi){return Math.max(lo,Math.min(hi,f));}
-    static void text(Canvas c,String value,int style,int size,float x,float y){
+    static void text(Canvas c,String value,int style,int size,float x,float y){text(c,value,style,size,x,y,0);}
+    static void text(Canvas c,String value,int style,int size,float x,float y,int font){
         if(value==null||value.trim().isEmpty())return;
-        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);p.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));p.setTextAlign(Paint.Align.CENTER);
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);p.setTypeface(FontCatalog.face(font));p.setTextAlign(Paint.Align.CENTER);
         float sz=clamp(size,18,160);String[] lines;Paint.FontMetrics fm;float height,line;
         while(true){p.setTextSize(sz);lines=TextSticker.wrap(value.trim(),p,470);fm=p.getFontMetrics();line=(fm.descent-fm.ascent)*.94f;height=(lines.length-1)*line+fm.descent-fm.ascent;if(height<=470||sz<=18)break;sz-=2;}
         int[] colors=StickerText.COLORS[Math.max(0,Math.min(StickerText.COLORS.length-1,style))];Paint edge=new Paint(p);edge.setStyle(Paint.Style.STROKE);edge.setStrokeJoin(Paint.Join.ROUND);edge.setStrokeWidth(Math.max(3,sz*.08f));edge.setColor(colors[3]);

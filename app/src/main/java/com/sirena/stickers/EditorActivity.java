@@ -25,7 +25,7 @@ public final class EditorActivity extends Activity {
     final Handler handler=new Handler(Looper.getMainLooper());
     Uri uri; VideoView video; ImageView sourceImage,output; Button play,playFull,preview,save; SeekBar originalSeek; boolean fullPlayback,originalDragging; int playFrom,playUntil,lastSourcePosition; long playStartedAt,sourceTickAt,sourcePlayingMs,sourceLastReportAt; int sourceLastReport; boolean sourceBuffering;
     SeekBar start,span,size,zoom,cropX,cropY; TextView startLabel,spanLabel,sizeLabel,status,sourceLabel; EditText name,phrase;
-    CheckBox green; Spinner style,position,framing,speed,imageMotion; LinearLayout trim;
+    CheckBox green; Spinner style,font,position,framing,speed,imageMotion; LinearLayout trim;
     boolean isVideo=false,ready=false,changing=false,working=false; int total=0,revision=0;
     byte[] result,resultSound; Drawable sourceDrawable,resultDrawable; Spinner soundMode; Button listenSound; TextView soundLabel; Uri audioUri; android.media.MediaPlayer soundPlayer; File soundPreview;
     final ArrayList<Timeline.Cue> cues=new ArrayList<>();Timeline.Mask mask;LinearLayout cueList;SeekBar cursor;TextView cursorLabel,activeLabel,maskLabel;Spinner coverStyle,coverScope;Button chooseMaskCue;Timeline.Cue linkedCue;TimelineView timeline;boolean selectingMask,hasAnimatedSource;float maskX,maskY;int seekRevision;
@@ -45,7 +45,7 @@ public final class EditorActivity extends Activity {
     }
     Spinner choices(LinearLayout l,String title,String[] items){l.addView(label(title,13,MUTED));Spinner s=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,items);a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(a);l.addView(s,new LinearLayout.LayoutParams(-1,dp(46)));return s;}
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);uri=getIntent().getData();try{if(uri==null&&getIntent().hasExtra("download_id"))uri=Uri.fromFile(LinkImport.file(this,getIntent().getStringExtra("download_id")));if(uri==null&&getIntent().hasExtra("motion_id"))uri=Uri.fromFile(MotionStore.file(this,getIntent().getStringExtra("motion_id")));if(uri==null&&getIntent().hasExtra("single_id"))uri=Uri.fromFile(SingleStore.file(this,getIntent().getStringExtra("single_id")));}catch(Exception ex){finish();return;}if(uri==null){finish();return;}
+        super.onCreate(state);FontCatalog.init(this);uri=getIntent().getData();try{if(uri==null&&getIntent().hasExtra("download_id"))uri=Uri.fromFile(LinkImport.file(this,getIntent().getStringExtra("download_id")));if(uri==null&&getIntent().hasExtra("motion_id"))uri=Uri.fromFile(MotionStore.file(this,getIntent().getStringExtra("motion_id")));if(uri==null&&getIntent().hasExtra("single_id"))uri=Uri.fromFile(SingleStore.file(this,getIntent().getStringExtra("single_id")));}catch(Exception ex){finish();return;}if(uri==null){finish();return;}
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);setContentView(Brand.fixed(this,scroll));
         root.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(root,10);root.addView(label("Editar sticker",27,WHITE));space(root,10);
@@ -87,7 +87,7 @@ public final class EditorActivity extends Activity {
         green=new CheckBox(this);green.setText("Quitar fondo verde uniforme");green.setTextColor(WHITE);green.setChecked(getIntent().getBooleanExtra("green",false));options.addView(green);
         options.addView(label("Texto opcional",14,MUTED));
         phrase=field(options,"Escribí el diálogo o una frase…", "",140,true);
-        style=choices(options,"Estilo de texto",StickerText.STYLES);style.setSelection(4);
+        style=choices(options,"Color del texto",StickerText.STYLES);style.setSelection(4);font=FontCatalog.selector(this,options);
         position=choices(options,"Ubicación",new String[]{"Arriba","Centro","Abajo","Subtítulo"});position.setSelection(3);
         sizeLabel=label("Tamaño del texto: 64",14,WHITE);options.addView(sizeLabel);
         size=new SeekBar(this);size.setMax(68);size.setProgress(36);options.addView(size);
@@ -150,7 +150,7 @@ public final class EditorActivity extends Activity {
         green.setOnCheckedChangeListener((b,c)->invalidatePreview());
         phrase.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int z){}public void onTextChanged(CharSequence s,int a,int before,int count){invalidatePreview();}public void afterTextChanged(Editable e){}});
         AdapterView.OnItemSelectedListener sel=new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){invalidatePreview();}public void onNothingSelected(AdapterView<?> p){}};
-        for(Spinner spinner:new Spinner[]{style,framing,speed,imageMotion})spinner.setOnItemSelectedListener(sel);
+        for(Spinner spinner:new Spinner[]{style,font,framing,speed,imageMotion})spinner.setOnItemSelectedListener(sel);
         position.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){textX=.5f;textY=VisualLayout.defaultY(i);invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
         speed.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){pauseSource();if(total>=200)updateTrim(false);else{refreshTimeline();refreshAudio();}invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
         imageMotion.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){refreshTimeline();refreshAudio();invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
@@ -288,6 +288,7 @@ public final class EditorActivity extends Activity {
         Runnable labels=()->{fromLabel.setText("Aparece: "+precise(from.getProgress())+" s");toLabel.setText("Desaparece: "+precise(to.getProgress())+" s");};
         SeekBar.OnSeekBarChangeListener l=new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar bar,int n,boolean user){labels.run();}public void onStartTrackingTouch(SeekBar bar){}public void onStopTrackingTouch(SeekBar bar){cursor.setProgress(bar.getProgress());seekSource();}};from.setOnSeekBarChangeListener(l);to.setOnSeekBarChangeListener(l);labels.run();
         Spinner color=choices(form,"Color",StickerText.STYLES);color.setSelection(old==null?style.getSelectedItemPosition():old.style());
+        Spinner cueFont=FontCatalog.selector(this,form);cueFont.setSelection(old==null?font.getSelectedItemPosition():old.font());
         Spinner where=choices(form,"Ubicación",new String[]{"Arriba","Centro","Abajo"});where.setSelection(old==null?2:old.position());
         TextView szLabel=label("Tamaño",14,WHITE);form.addView(szLabel);SeekBar sz=new SeekBar(this);sz.setMax(68);sz.setProgress(old==null?size.getProgress():old.size()-28);form.addView(sz);
         ScrollView dialogScroll=new ScrollView(this);dialogScroll.addView(form);
@@ -297,7 +298,7 @@ public final class EditorActivity extends Activity {
             String text=words.getText().toString().trim();int a=from.getProgress(),z=to.getProgress();if(text.isEmpty()){words.setError("Escribí la frase");return;}if(z-a<Math.min(100,max)){words.setError("El final debe ser posterior al inicio");return;}
             for(int i=0;i<cues.size();i++)if(i!=index&&a<cues.get(i).end()&&z>cues.get(i).start()){words.setError("El intervalo coincide con otra frase");return;}
             if(index<0&&cues.size()>=20){words.setError("Máximo 20 frases");return;}
-            Timeline.Cue cue=new Timeline.Cue(a,z,text,color.getSelectedItemPosition(),where.getSelectedItemPosition(),28+sz.getProgress(),old!=null&&old.position()==where.getSelectedItemPosition()?old.x():.5f,old!=null&&old.position()==where.getSelectedItemPosition()?old.y():VisualLayout.defaultY(where.getSelectedItemPosition()));if(index<0){cues.add(cue);if(cues.size()==1&&mask==null){linkedCue=cue;coverScope.setSelection(2);}}else{if(old==linkedCue)linkedCue=cue;cues.set(index,cue);}cues.sort(Comparator.comparingInt(Timeline.Cue::start));cursor.setProgress(a);seekSource();visualMode=1;refreshTimeline();invalidatePreview();dialog.dismiss();
+            Timeline.Cue cue=new Timeline.Cue(a,z,text,color.getSelectedItemPosition(),where.getSelectedItemPosition(),28+sz.getProgress(),old!=null&&old.position()==where.getSelectedItemPosition()?old.x():.5f,old!=null&&old.position()==where.getSelectedItemPosition()?old.y():VisualLayout.defaultY(where.getSelectedItemPosition()),cueFont.getSelectedItemPosition());if(index<0){cues.add(cue);if(cues.size()==1&&mask==null){linkedCue=cue;coverScope.setSelection(2);}}else{if(old==linkedCue)linkedCue=cue;cues.set(index,cue);}cues.sort(Comparator.comparingInt(Timeline.Cue::start));cursor.setProgress(a);seekSource();visualMode=1;refreshTimeline();invalidatePreview();dialog.dismiss();
         }));dialog.show();
     }
     final class TimelineView extends View{
@@ -322,9 +323,9 @@ public final class EditorActivity extends Activity {
     void generate(){
         if(!ready||working)return;if(total>=200&&finalDuration()>ClipTiming.MAX_STICKER_MS){status.setText("El sticker final no puede superar 10 segundos.");return;}final int scope=coverScope.getSelectedItemPosition(),selected=cues.indexOf(linkedCue);if(mask!=null&&((scope==1&&cues.isEmpty())||(scope==2&&selected<0))){status.setText("Elegí una frase para sincronizar el parche, o Todo el sticker.");return;}for(Timeline.Cue cue:cues)if(cue.end()>finalDuration()){status.setText("Hay frases fuera del tramo. Ajustá sus tiempos.");return;}final int rev=revision;final int offset=total>=200?start.getProgress():0,duration=total>=200?span.getProgress()+200:2500;
         final int sound=soundMode.getSelectedItemPosition();final Uri soundUri=sound==1?uri:audioUri;if(sound==1&&!isVideo){status.setText("Para conservar audio original elegí un video.");return;}if(sound==2&&soundUri==null){status.setText("Elegí un archivo, grabación o efecto.");return;}final int soundStart=sound==1?offset:audioStart.getProgress()*100,soundDelay=audioDelay.getProgress()*100,soundLength=audioLength.getProgress()==98?9800:Math.max(1,audioLength.getProgress())*100,soundVolume=audioVolume.getProgress();
-        final ArrayList<Timeline.Cue> dialogue=new ArrayList<>();for(Timeline.Cue cue:cues)dialogue.add(new Timeline.Cue(cue.start(),cue.end(),cue.text(),cue.style(),cue.position(),cue.size(),Float.isFinite(cue.x())?cue.x():.5f,Float.isFinite(cue.y())?cue.y():VisualLayout.defaultY(cue.position())));final Timeline.Mask patch=mask;final boolean remove=green.isChecked();
+        final ArrayList<Timeline.Cue> dialogue=new ArrayList<>();for(Timeline.Cue cue:cues)dialogue.add(new Timeline.Cue(cue.start(),cue.end(),cue.text(),cue.style(),cue.position(),cue.size(),Float.isFinite(cue.x())?cue.x():.5f,Float.isFinite(cue.y())?cue.y():VisualLayout.defaultY(cue.position()),cue.font()));final Timeline.Mask patch=mask;final boolean remove=green.isChecked();
         final Workshop.Edit edit=new Workshop.Edit(framing.getSelectedItemPosition()==1,1+zoom.getProgress()/100f,cropX.getProgress()/100f,cropY.getProgress()/100f,new float[]{.75f,1f,1.25f,1.5f,2f}[speed.getSelectedItemPosition()],imageMotion.getSelectedItemPosition(),visualSpec());
-        final StickerText.Options opt=new StickerText.Options(phrase.getText().toString(),style.getSelectedItemPosition(),position.getSelectedItemPosition(),28+size.getProgress(),textX,Float.isFinite(textY)?textY:VisualLayout.defaultY(position.getSelectedItemPosition()));
+        final StickerText.Options opt=new StickerText.Options(phrase.getText().toString(),style.getSelectedItemPosition(),position.getSelectedItemPosition(),28+size.getProgress(),textX,Float.isFinite(textY)?textY:VisualLayout.defaultY(position.getSelectedItemPosition()),font.getSelectedItemPosition());
         working=true;preview.setEnabled(false);save.setEnabled(false);status.setText("Procesando vista previa…");
         pauseSource();stopSound();
         worker.execute(()->{try{
@@ -370,8 +371,8 @@ public final class EditorActivity extends Activity {
                 VisualLayout.image(c,b,new VisualLayout.Spec(spec.square(),spec.zoom(),spec.x(),spec.y(),spec.contour(),null));}
             int index=visualCue();
             if(mask!=null&&Timeline.shouldCover(mask,coverScope.getSelectedItemPosition(),cues.indexOf(linkedCue),index)){paint.setColor(mask.mode()==1?Color.WHITE:mask.mode()==0?Color.BLACK:0xff3c2c4c);c.drawRect(mask.left()*512,mask.top()*512,mask.right()*512,mask.bottom()*512,paint);}
-            if(cues.isEmpty()&&phrase!=null&&size!=null)VisualLayout.text(c,phrase.getText().toString(),style.getSelectedItemPosition(),28+size.getProgress(),textX,Float.isFinite(textY)?textY:VisualLayout.defaultY(position.getSelectedItemPosition()));
-            else if(index>=0){Timeline.Cue cue=cues.get(index);VisualLayout.text(c,cue.text(),cue.style(),cue.size(),Float.isFinite(cue.x())?cue.x():.5f,Float.isFinite(cue.y())?cue.y():VisualLayout.defaultY(cue.position()));}
+            if(cues.isEmpty()&&phrase!=null&&size!=null)VisualLayout.text(c,phrase.getText().toString(),style.getSelectedItemPosition(),28+size.getProgress(),textX,Float.isFinite(textY)?textY:VisualLayout.defaultY(position.getSelectedItemPosition()),font.getSelectedItemPosition());
+            else if(index>=0){Timeline.Cue cue=cues.get(index);VisualLayout.text(c,cue.text(),cue.style(),cue.size(),Float.isFinite(cue.x())?cue.x():.5f,Float.isFinite(cue.y())?cue.y():VisualLayout.defaultY(cue.position()),cue.font());}
             if(visualMode==2&&path.size()>=4&&b!=null){RectF r=VisualLayout.rect(b.getWidth(),b.getHeight(),spec);Path trace=new Path();trace.moveTo(r.left+path.get(0)*r.width(),r.top+path.get(1)*r.height());for(int i=2;i<path.size();i+=2)trace.lineTo(r.left+path.get(i)*r.width(),r.top+path.get(i+1)*r.height());paint.setColor(Brand.YELLOW);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(4);c.drawPath(trace,paint);}
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(4);paint.setColor(Brand.CYAN);c.drawRect(2,2,510,510,paint);paint.setStyle(Paint.Style.FILL);c.restore();
         }
@@ -379,7 +380,7 @@ public final class EditorActivity extends Activity {
         float distance(MotionEvent e){return (float)Math.hypot(e.getX(1)-e.getX(0),e.getY(1)-e.getY(0));}
         void addPoint(float x,float y){Bitmap b=cutout!=null?cutout:visualFrame;if(b==null)return;RectF r=VisualLayout.rect(b.getWidth(),b.getHeight(),visualSpec());float nx=VisualLayout.clamp((x-r.left)/r.width(),0,1),ny=VisualLayout.clamp((y-r.top)/r.height(),0,1);if(path.size()<1200){path.add(nx);path.add(ny);}}
         void moveText(float dx,float dy,float factor){
-            if(!cues.isEmpty()){if(activeCue<0||activeCue>=cues.size())return;Timeline.Cue old=cues.get(activeCue);float x=Float.isFinite(old.x())?old.x():.5f,y=Float.isFinite(old.y())?old.y():VisualLayout.defaultY(old.position());Timeline.Cue next=new Timeline.Cue(old.start(),old.end(),old.text(),old.style(),old.position(),Math.round(VisualLayout.clamp(old.size()*factor,28,96)),VisualLayout.clamp(x+dx,0,1),VisualLayout.clamp(y+dy,0,1));cues.set(activeCue,next);if(linkedCue==old)linkedCue=next;
+            if(!cues.isEmpty()){if(activeCue<0||activeCue>=cues.size())return;Timeline.Cue old=cues.get(activeCue);float x=Float.isFinite(old.x())?old.x():.5f,y=Float.isFinite(old.y())?old.y():VisualLayout.defaultY(old.position());Timeline.Cue next=new Timeline.Cue(old.start(),old.end(),old.text(),old.style(),old.position(),Math.round(VisualLayout.clamp(old.size()*factor,28,96)),VisualLayout.clamp(x+dx,0,1),VisualLayout.clamp(y+dy,0,1),old.font());cues.set(activeCue,next);if(linkedCue==old)linkedCue=next;
             }else{textX=VisualLayout.clamp(textX+dx,0,1);textY=VisualLayout.clamp((Float.isFinite(textY)?textY:VisualLayout.defaultY(position.getSelectedItemPosition()))+dy,0,1);size.setProgress(Math.round(VisualLayout.clamp((28+size.getProgress())*factor,28,96))-28);sizeLabel.setText("Tamaño del texto: "+(28+size.getProgress()));}
         }
         @Override public boolean onTouchEvent(MotionEvent event){if(!ready||working||cutting||getWidth()==0)return false;float x=coord(event.getX()),y=coord(event.getY());

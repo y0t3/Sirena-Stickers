@@ -52,12 +52,13 @@ public class MainActivity extends Activity {
         fullButton("📷  Tomar una foto",Brand.YELLOW,Brand.INK,v->takePhoto());fullButton("↗  Desde Internet",Brand.PINK,Brand.INK,v->linkDialog(""));
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Imagen","Fotos y recortes",Brand.CYAN,v->workshopOptions("image/*"));tile(r,"▶","Video / GIF","Animación y sonido",Brand.PINK,v->pickVideo());content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"T","Solo texto","Frases animadas",Brand.YELLOW,v->startActivity(new Intent(this,TextEditorActivity.class)));tile(r2,"✦","Modo meme","Texto gracioso",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class).putExtra("meme",true)));content.addView(r2);space(content,14);
-        fullButton("Editar un sticker existente",CARD,WHITE,v->workshopOptions("*/*"));fullButton("Mis videos base",CARD,WHITE,v->startActivity(new Intent(this,MotionLibraryActivity.class)));
-        space(content,10);TextView footer=text("Y0sTick3r · by Guiy0t3 · v1.5.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        fullButton("Editar un sticker existente",CARD,WHITE,v->workshopOptions("*/*"));
+        space(content,10);TextView footer=text("Y0sTick3r · by Guiy0t3 · v1.6.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
     }
     void renderSingles(){
         List<SingleStore.Item> singles=SingleStore.list(this);heading("Mis stickers",singles.size()+" creaciones · Tu colección personal");
         fullButton("＋ Armar un pack",Brand.YELLOW,Brand.INK,v->{if(singles.size()<3){message("Guardá al menos 3 stickers del mismo tipo para crear un pack.");return;}chooseSingles();});
+        if(!MotionStore.list(this).isEmpty())fullButton("Videos base guardados",CARD,WHITE,v->startActivity(new Intent(this,MotionLibraryActivity.class)));
         if(singles.isEmpty()){space(content,16);content.addView(text("Todavía no hay stickers. ¡Creá el primero!",16,MUTED,false));fullButton("Crear sticker",Brand.VIOLET,WHITE,v->{page=0;render();});return;}
         for(SingleStore.Item item:singles)addSingleCard(item);
     }

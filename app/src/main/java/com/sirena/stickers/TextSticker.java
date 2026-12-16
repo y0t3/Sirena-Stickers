@@ -30,8 +30,7 @@ final class TextSticker {
     static Bitmap base(Options o)throws IOException{
         String phrase=o.phrase().trim();if(phrase.isEmpty())throw new IOException("Escribí una frase");
         Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
-        String font=o.font()==1?"sans-serif":o.font()==2?"sans-serif-black":o.font()==3?"cursive":o.font()==4?"serif":"sans-serif-condensed";
-        fill.setTypeface(Typeface.create(font,o.font()==3||o.font()==4?Typeface.NORMAL:Typeface.BOLD));fill.setTextAlign(Paint.Align.CENTER);
+        fill.setTypeface(FontCatalog.face(o.font()));fill.setTextAlign(Paint.Align.CENTER);
         // Use the largest readable text that fits both axes. Long words wrap as needed.
         float target=Math.max(42,Math.min(100,o.size()))/100f;
         float maxW=(o.background()==0?454:414)*target,maxH=(o.background()==0?430:390)*target,size=200*target;
