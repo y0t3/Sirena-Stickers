@@ -45,13 +45,65 @@ public class MainActivity extends Activity {
         LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);tile.setPadding(dp(12),dp(12),dp(10),dp(12));tile.setGravity(Gravity.CENTER_VERTICAL);tile.setBackground(Brand.outline(this,CARD,color,16));tile.addView(text(icon,24,color,true));space(tile,3);tile.addView(text(title,18,WHITE,true));tile.addView(text(subtitle,12,MUTED,false));tile.setContentDescription(title+". "+subtitle);tile.setOnClickListener(click);tile.setEnabled(!busy);tile.setFocusable(true);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(110),1);lp.setMargins(dp(4),0,dp(4),0);row.addView(tile,lp);
     }
-    void takePhoto(){if(busy)return;try{File dir=new File(getCacheDir(),"camera");if(!dir.exists()&&!dir.mkdirs())throw new java.io.IOException("No se pudo abrir la cámara");File file=File.createTempFile("photo-",".jpg",dir);cameraPath=file.getAbsolutePath();Uri u=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",file);Intent in=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT,u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);in.setClipData(ClipData.newRawUri("Foto",u));startActivityForResult(in,106);}catch(Exception ex){cameraPath=null;message("No se pudo abrir la cámara: "+ex.getMessage());}}
+    static final int CAPTURE_PHOTO=106, CAPTURE_VIDEO=107;
+    void chooseCamera(){
+        if(busy)return;
+        new AlertDialog.Builder(this).setTitle("Cámara")
+            .setItems(new String[]{"Tomar foto","Grabar video"},(dialog,which)->captureCamera(which==1))
+            .setNegativeButton("Cancelar",null).show();
+    }
+    void captureCamera(boolean video){
+        if(busy)return;
+        File file=null;
+        try{
+            File dir=new File(getCacheDir(),"camera");
+            if(!dir.isDirectory()&&!dir.mkdirs())throw new java.io.IOException("No se pudo abrir la cámara");
+            file=File.createTempFile(video?"video-":"photo-",video?".mp4":".jpg",dir);
+            cameraPath=file.getAbsolutePath();
+            Uri u=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",file);
+            Intent capture=new Intent(video?android.provider.MediaStore.ACTION_VIDEO_CAPTURE:android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(android.provider.MediaStore.EXTRA_OUTPUT,u)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            capture.setClipData(ClipData.newRawUri(video?"Video":"Foto",u));
+            if(video)capture.putExtra(android.provider.MediaStore.EXTRA_VIDEO_QUALITY,1);
+            startActivityForResult(capture,video?CAPTURE_VIDEO:CAPTURE_PHOTO);
+        }catch(Exception ex){
+            if(file!=null)file.delete();
+            cameraPath=null;
+            message("No se pudo abrir la cámara para "+(video?"grabar video":"tomar una foto")+".");
+        }
+    }
+    void cameraResult(int request,int result,Intent data){
+        boolean video=request==CAPTURE_VIDEO;
+        File captured=cameraPath==null?null:new File(cameraPath);
+        cameraPath=null;
+        if(result!=RESULT_OK){if(captured!=null)captured.delete();return;}
+        try{
+            // Most camera apps write to EXTRA_OUTPUT. Some video cameras return their own URI.
+            if(captured!=null&&captured.isFile()&&captured.length()>0){
+                Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",captured);
+                openEditor(uri,video?"Video":"Foto");return;
+            }
+            if(captured!=null)captured.delete();
+            Uri returned=data==null?null:data.getData();
+            if(returned==null&&data!=null&&data.getClipData()!=null&&data.getClipData().getItemCount()==1)
+                returned=data.getClipData().getItemAt(0).getUri();
+            if(video&&returned!=null&&"content".equals(returned.getScheme())){
+                // Confirm the returned media can be opened before sending it to the editor.
+                try(java.io.InputStream stream=getContentResolver().openInputStream(returned)){
+                    if(stream==null)throw new java.io.IOException();
+                }
+                openEditor(returned,"Video");return;
+            }
+            message(video?"La cámara no devolvió un video. Probá grabarlo nuevamente.":"No se pudo recuperar la foto. Probá de nuevo.");
+        }catch(Exception ex){message("No se pudo abrir "+(video?"el video":"la foto")+" de la cámara.");}
+    }
     void pickVideo(){new AlertDialog.Builder(this).setTitle("Elegí el archivo").setItems(new String[]{"Video MP4 / otros videos","GIF animado"},(d,i)->workshopOptions(i==0?"video/*":"image/gif")).setNegativeButton("Cancelar",null).show();}
     void renderCreate(){
         content.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(content,14);heading("¿Qué hacemos hoy?","Tu laboratorio de memes.");
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Desde galería","Fotos, videos, GIF y stickers",Brand.CYAN,v->workshopOptions("*/*"));tile(r,"↗","Desde Internet","Navegador y enlaces",Brand.PINK,v->linkDialog(""));content.addView(r);space(content,8);
-        LinearLayout r2=new LinearLayout(this);tile(r2,"📷","Cámara","Tomar una foto",Brand.YELLOW,v->takePhoto());tile(r2,"T","Solo texto","Frases y memes",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class)));content.addView(r2);space(content,14);
-        TextView footer=text("Y0sTick3r · by Guiy0t3 · v2.1.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        LinearLayout r2=new LinearLayout(this);tile(r2,"📷","Cámara","Foto o video",Brand.YELLOW,v->chooseCamera());tile(r2,"T","Solo texto","Frases y memes",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class)));content.addView(r2);space(content,14);
+        TextView footer=text("Y0sTick3r · by Guiy0t3 · v2.2.1",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
     }
     void renderSingles(){
         List<SingleStore.Item> singles=SingleStore.list(this);heading("Mis stickers",singles.size()+" creaciones · Tu colección personal");
@@ -274,9 +326,10 @@ public class MainActivity extends Activity {
         }
         if(req==105&&result==RESULT_OK&&data!=null&&data.getData()!=null&&singleExportId!=null&&!busy){String id=singleExportId;singleExportId=null;Uri dest=data.getData();busy=true;render();io.execute(()->{String msg;try{SingleStore.export(this,id,dest);msg="WebP guardado."; }catch(Exception e){msg=e.getMessage();}finishTask(msg);});}
         if(req==103&&result==RESULT_OK&&data!=null&&data.getData()!=null&&exportId!=null&&!busy){String id=exportId;Uri dest=data.getData();exportId=null;PackStore.Pack p=PackStore.list(this).stream().filter(x->x.id().equals(id)).findFirst().orElse(null);if(p!=null){busy=true;render();io.execute(()->{String msg;try{PackStore.exportPack(this,p,dest);msg="ZIP guardado.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}}
-        if(req==106&&cameraPath!=null){File captured=new File(cameraPath);cameraPath=null;if(result==RESULT_OK&&captured.length()>0){Uri u=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",captured);openEditor(u,"Foto");}else captured.delete();}
+        if(req==CAPTURE_PHOTO||req==CAPTURE_VIDEO)cameraResult(req,result,data);
         if(req==102)importReport(result,data);
         
     }
     void message(String s){new AlertDialog.Builder(this).setMessage(s).setPositiveButton("Aceptar",null).show();}
 }
+
