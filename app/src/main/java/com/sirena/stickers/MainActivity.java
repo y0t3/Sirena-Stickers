@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Imagen","Fotos y recortes",Brand.CYAN,v->workshopOptions("image/*"));tile(r,"▶","Video / GIF","Animación y sonido",Brand.PINK,v->pickVideo());content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"T","Solo texto","Frases animadas",Brand.YELLOW,v->startActivity(new Intent(this,TextEditorActivity.class)));tile(r2,"✦","Modo meme","Texto gracioso",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class).putExtra("meme",true)));content.addView(r2);space(content,14);
         fullButton("Editar un sticker existente",CARD,WHITE,v->workshopOptions("*/*"));fullButton("Mis videos base",CARD,WHITE,v->startActivity(new Intent(this,MotionLibraryActivity.class)));
-        space(content,10);TextView footer=text("Y0sTick3r · by Guiy0t3 · v1.4.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        space(content,10);TextView footer=text("Y0sTick3r · by Guiy0t3 · v1.5.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
     }
     void renderSingles(){
         List<SingleStore.Item> singles=SingleStore.list(this);heading("Mis stickers",singles.size()+" creaciones · Tu colección personal");
@@ -167,7 +167,7 @@ public class MainActivity extends Activity {
         RadioGroup types=new RadioGroup(this);types.setOrientation(LinearLayout.VERTICAL);final int allId=View.generateViewId(),videoId=View.generateViewId(),advancedId=View.generateViewId();String[] modes={"Capturador clásico (imágenes y videos)","Solo MP4 directo","Extractor de video · experimental"};int[] ids={allId,videoId,advancedId};for(int i=0;i<modes.length;i++){RadioButton option=new RadioButton(this);option.setId(ids[i]);option.setText(modes[i]);option.setTextColor(WHITE);types.addView(option);}types.check(AdvancedImport.supported(LinkImport.extract(initial))?advancedId:allId);box.addView(types);
         Button test=button("Usar MP4 de prueba",v->{link.setText(LinkImport.TEST_VIDEO);types.check(videoId);});box.addView(test,new LinearLayout.LayoutParams(-1,dp(46)));
         box.addView(text("Usá enlaces públicos a archivos que tengas permiso de utilizar. Sin tope fijo de peso, duración ni resolución de video. Se utiliza el espacio libre del celular. No utiliza cuentas ni contenido protegido.",13,MUTED,false));
-        new AlertDialog.Builder(this).setTitle("Importar desde Internet").setView(box).setNegativeButton("Cancelar",null).setPositiveButton("Obtener",(d,w)->{if(types.getCheckedRadioButtonId()==advancedId)confirmAdvanced(link.getText().toString());else importLink(link.getText().toString(),true,types.getCheckedRadioButtonId()==videoId);}).show();
+        new AlertDialog.Builder(this).setTitle("Importar desde Internet").setView(box).setNegativeButton("Cancelar",null).setNeutralButton("Navegador",(d,w)->startActivity(new Intent(this,BrowserActivity.class).putExtra("browser_url",LinkImport.extract(link.getText().toString())))).setPositiveButton("Obtener",(d,w)->{if(types.getCheckedRadioButtonId()==advancedId)confirmAdvanced(link.getText().toString());else importLink(link.getText().toString(),true,types.getCheckedRadioButtonId()==videoId);}).show();
     }
     void confirmAdvanced(String value){
         String url=LinkImport.extract(value);if(!AdvancedImport.supported(url)){message("Pegá un enlace HTTPS de una plataforma compatible con el extractor.");return;}
