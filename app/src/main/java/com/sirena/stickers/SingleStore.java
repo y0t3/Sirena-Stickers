@@ -40,7 +40,6 @@ final class SingleStore {
         ArrayList<byte[]> b=new ArrayList<>(),audio=new ArrayList<>();for(Item i:selected){b.add(bytes(c,i.id()));audio.add(sound(c,i.id()));}return PackStore.saveItems(c,name,b,null,audio);
     }
     static PackStore.Pack addToPack(Context c,PackStore.Pack p,Item item)throws Exception{
-        ArrayList<byte[]> b=new ArrayList<>();for(int i=1;i<=p.count();i++)try(InputStream in=new FileInputStream(new File(PackStore.dir(c,p.id()),String.format(Locale.ROOT,"%02d.webp",i)))){b.add(PackStore.read(in,PackStore.MAX_ANIM));}
-        ArrayList<byte[]> audio=new ArrayList<>();for(int i=1;i<=p.count();i++)audio.add(PackStore.sound(c,p.id(),i));b.add(bytes(c,item.id()));audio.add(sound(c,item.id()));return PackStore.saveItems(c,p.name()+" +1",b,null,audio);
+        return PackStore.append(c,p.id(),bytes(c,item.id()),sound(c,item.id()));
     }
 }

@@ -11,7 +11,7 @@ import java.util.zip.*;
 final class PackStore {
     static final String AUTH="com.sirena.stickers.stickercontentprovider";
     static final int MAX_ANIM=500*1024, MAX_STATIC=100*1024;
-    record Pack(String id,String name,boolean animated,int count) {}
+    record Pack(String id,String name,boolean animated,int count,long version) {Pack(String id,String name,boolean animated,int count){this(id,name,animated,count,1);}}
     static File root(Context c){ File f=new File(c.getFilesDir(),"packs"); f.mkdirs(); return f; }
     static File dir(Context c,String id){ if(!id.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("Pack inválido"); return new File(root(c),id); }
     static List<Pack> list(Context c){
@@ -19,7 +19,7 @@ final class PackStore {
         if(dirs!=null) for(File d:dirs) try{
             if(!d.getName().matches("[a-f0-9]{32}")) continue;
             JSONObject j=new JSONObject(new String(java.nio.file.Files.readAllBytes(new File(d,"pack.json").toPath()),java.nio.charset.StandardCharsets.UTF_8));
-            result.add(new Pack(d.getName(),j.getString("name"),j.getBoolean("animated"),j.getInt("count")));
+            result.add(new Pack(d.getName(),j.getString("name"),j.getBoolean("animated"),j.getInt("count"),Math.max(1,j.optLong("image_data_version",1))));
         }catch(Exception ignored){}
         result.sort(Comparator.comparing(Pack::name)); return result;
     }
@@ -85,12 +85,40 @@ final class PackStore {
             for(int i=0;i<items.size();i++){write(new File(tmp,String.format(Locale.ROOT,"%02d.webp",i+1)),items.get(i));if(audio.get(i)!=null)write(new File(tmp,soundName(i+1)),audio.get(i));}
             Bitmap bmp=ImageDecoder.decodeBitmap(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(items.get(0))), (decoder,info,source)->{decoder.setTargetSize(96,96);decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);});
             try(FileOutputStream out=new FileOutputStream(new File(tmp,"tray.png"))){bmp.compress(Bitmap.CompressFormat.PNG,100,out);}bmp.recycle();
-            JSONObject meta=new JSONObject().put("name",name).put("animated",animated).put("count",items.size());write(new File(tmp,"pack.json"),meta.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            JSONObject meta=new JSONObject().put("name",name).put("animated",animated).put("count",items.size()).put("image_data_version",1);write(new File(tmp,"pack.json"),meta.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             if(!tmp.renameTo(dir(c,id)))throw new IOException("No se pudo finalizar el pack");
             notifyChange(c,id);
             return new Pack(id,name,animated,items.size());
         }finally{if(tmp.exists())remove(tmp);}
     }
+    static Pack find(Context c,String id)throws IOException{
+        for(Pack p:list(c))if(p.id().equals(id))return p;throw new IOException("El pack ya no existe");
+    }
+    // Append assets first. Publish the new count and revision together via an atomic rename.
+    // Old assets and the tray never move, so existing WhatsApp references remain valid.
+    static synchronized Pack append(Context c,String id,byte[] image,byte[] audio)throws Exception{
+        Pack old=find(c,id);boolean animated=validate(image);StickerSound.validate(audio);
+        if(animated!=old.animated())throw new IOException("El sticker no es del mismo tipo que el pack");
+        File folder=dir(c,id);
+        for(int i=1;i<=old.count();i++){
+            byte[] existing;try(InputStream in=new FileInputStream(new File(folder,String.format(Locale.ROOT,"%02d.webp",i)))){existing=read(in,MAX_ANIM);}
+            if(Arrays.equals(existing,image)&&Arrays.equals(sound(c,id,i),audio))return old;
+        }
+        if(old.count()>=30)throw new IOException("El pack ya tiene 30 stickers");
+        int next=old.count()+1;long version=Math.addExact(old.version(),1);
+        File img=new File(folder,String.format(Locale.ROOT,"%02d.webp",next)),snd=new File(folder,soundName(next)),meta=new File(folder,"pack.json"),tmp=new File(folder,".pack-next");
+        boolean committed=false;
+        try{
+            // Leftover unpublished assets from an interrupted append may be replaced.
+            writeSync(img,image);if(audio!=null)writeSync(snd,audio);else if(snd.exists()&&!snd.delete())throw new IOException("No se pudo limpiar el audio anterior");
+            JSONObject j=new JSONObject(new String(java.nio.file.Files.readAllBytes(meta.toPath()),java.nio.charset.StandardCharsets.UTF_8));
+            j.put("count",next).put("image_data_version",version);writeSync(tmp,j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            java.nio.file.Files.move(tmp.toPath(),meta.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            committed=true;
+        }finally{tmp.delete();if(!committed){img.delete();snd.delete();}}
+        notifyChange(c,id);return new Pack(id,old.name(),old.animated(),next,version);
+    }
+    static void writeSync(File f,byte[] bytes)throws IOException{try(FileOutputStream out=new FileOutputStream(f)){out.write(bytes);out.getFD().sync();}}
     static void notifyChange(Context c,String id){
         for(String path:new String[]{"metadata","metadata/"+id,"stickers/"+id})
             c.getContentResolver().notifyChange(Uri.parse("content://"+AUTH+"/"+path),null);
