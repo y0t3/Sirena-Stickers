@@ -23,7 +23,7 @@ public final class EditorActivity extends Activity {
     final int BG=Brand.BG,CARD=Brand.CARD,PINK=Brand.PINK,WHITE=Brand.WHITE,MUTED=Brand.MUTED;
     final ExecutorService worker=Executors.newSingleThreadExecutor();
     final Handler handler=new Handler(Looper.getMainLooper());
-    Uri uri; VideoView video; ImageView sourceImage,output; Button play,playFull,preview,save; SeekBar originalSeek; boolean fullPlayback,originalDragging; int playFrom,playUntil,lastSourcePosition; long playStartedAt;
+    Uri uri; VideoView video; ImageView sourceImage,output; Button play,playFull,preview,save; SeekBar originalSeek; boolean fullPlayback,originalDragging; int playFrom,playUntil,lastSourcePosition; long playStartedAt,sourceTickAt,sourcePlayingMs,sourceLastReportAt; int sourceLastReport; boolean sourceBuffering;
     SeekBar start,span,size,zoom,cropX,cropY; TextView startLabel,spanLabel,sizeLabel,status,sourceLabel; EditText name,phrase;
     CheckBox green; Spinner style,position,framing,speed,imageMotion; LinearLayout trim;
     boolean isVideo=false,ready=false,changing=false,working=false; int total=0,revision=0;
@@ -173,7 +173,7 @@ public final class EditorActivity extends Activity {
                 final int dur=duration;Bitmap first=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),(dec,info,src)->{dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int w=info.getSize().getWidth(),hh=info.getSize().getHeight();float q=Math.min(1f,512f/Math.max(w,hh));dec.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(hh*q)));});runOnUiThread(()->{if(isDestroyed())return;sourceDrawable=d;sourceImage.setImageDrawable(d);if(d instanceof AnimatedImageDrawable a)a.start();if(dur>=200){hasAnimatedSource=true;configureTrim(dur);span.setProgress(Math.max(0,ClipTiming.maximumSource(dur,0,speedValue())-200));updateTrim(false);}sourceLabel.setText(gif?"GIF animado":webp?"WebP · "+(dur>0?seconds(dur)+" s":"imagen fija"):"Imagen");ready=true;preview.setEnabled(true);setVisualFrame(first,0);for(Button q:new Button[]{photoCut,photoSmart,photoRestore})q.setVisibility(dur<200?View.VISIBLE:View.GONE);});
             }else{
                 runOnUiThread(()->{if(isDestroyed())return;isVideo=true;sourceImage.setVisibility(View.GONE);video.setVisibility(View.VISIBLE);play.setVisibility(View.VISIBLE);play.setEnabled(false);playFull.setVisibility(View.VISIBLE);playFull.setEnabled(false);originalSeek.setVisibility(View.VISIBLE);
-                    video.setOnPreparedListener(mp->{sourcePlayer=mp;sourceSeeking=false;pendingSeek=-1;sourcePlaybackActive=false;sourcePlayRequested=false;mp.setOnSeekCompleteListener(this::sourceSeekComplete);mp.setVolume(1,1);int d=video.getDuration();if(d<200){sourceLabel.setText("Video demasiado corto");return;}hasAnimatedSource=true;if(total==0)configureTrim(d);originalSeek.setMax(Math.max(0,d-1));originalSeek.setEnabled(true);ready=true;preview.setEnabled(true);play.setEnabled(true);playFull.setEnabled(true);sourceLabel.setText("Video · "+seconds(d)+" s");showSourceAt(start.getProgress());});
+                    video.setOnPreparedListener(mp->{sourcePlayer=mp;sourceSeeking=false;pendingSeek=-1;sourcePlaybackActive=false;sourcePlayRequested=false;mp.setOnSeekCompleteListener(this::sourceSeekComplete);sourceBuffering=false;mp.setOnInfoListener((player,what,extra)->{if(what==MediaPlayer.MEDIA_INFO_BUFFERING_START||what==MediaPlayer.MEDIA_INFO_BUFFERING_END){sourceBuffering=what==MediaPlayer.MEDIA_INFO_BUFFERING_START;sourceTickAt=android.os.SystemClock.elapsedRealtime();}return false;});mp.setVolume(1,1);int d=video.getDuration();if(d<200){sourceLabel.setText("Video demasiado corto");return;}hasAnimatedSource=true;if(total==0)configureTrim(d);originalSeek.setMax(Math.max(0,d-1));originalSeek.setEnabled(true);ready=true;preview.setEnabled(true);play.setEnabled(true);playFull.setEnabled(true);sourceLabel.setText("Video · "+seconds(d)+" s");showSourceAt(start.getProgress());});
                     video.setOnCompletionListener(mp->{int end=fullPlayback?total:trimEnd();pauseSource();showSourceAt(Math.max(0,end-1));});
                     video.setOnErrorListener((mp,what,extra)->{sourcePlayer=null;sourceSeeking=false;sourcePlaybackActive=false;sourcePlayRequested=false;sourceLabel.setText("No se pudo reproducir el original");ready=false;preview.setEnabled(false);return true;});video.setVideoURI(uri);
                 });
@@ -198,28 +198,37 @@ public final class EditorActivity extends Activity {
         if(mp!=sourcePlayer||isDestroyed())return;sourceSeeking=false;
         if(pendingSeek>=0){dispatchSourceSeek();return;}
         if(sourcePlayRequested&&editorVisible){
-            sourcePlayRequested=false;sourcePlaybackActive=true;lastSourcePosition=playFrom;
+            sourcePlayRequested=false;sourcePlaybackActive=true;lastSourcePosition=playFrom;sourceBuffering=false;
             try{
                 video.start();
                 // Source playback always uses real time; the speed selector is for export only.
                 mp.setPlaybackParams(new android.media.PlaybackParams().setSpeed(1f).setPitch(1f));
-                playStartedAt=android.os.SystemClock.elapsedRealtime();
+                playStartedAt=android.os.SystemClock.elapsedRealtime();sourceTickAt=playStartedAt;sourcePlayingMs=0;sourceLastReport=playFrom;sourceLastReportAt=0;sourcePosition.setText("Original: "+precise(playFrom)+" / "+precise(total)+" s");originalSeek.setProgress(playFrom);
                 (fullPlayback?playFull:play).setText("Pausar");handler.removeCallbacks(stopAtEnd);handler.postDelayed(stopAtEnd,100);
             }catch(RuntimeException ex){pauseSource();sourcePosition.setText("No se pudo iniciar la reproducción normal");}
         }else sourcePlayRequested=false;
     }
     final Runnable stopAtEnd=new Runnable(){public void run(){
         if(!sourcePlaybackActive||!editorVisible||!isVideo)return;
+        if(sourcePlayer==null)return;
+        long now=android.os.SystemClock.elapsedRealtime();
+        boolean running=!sourceBuffering&&video.isPlaying();
+        if(running)sourcePlayingMs+=Math.max(0,now-sourceTickAt);
+        sourceTickAt=now;
         int at=video.getCurrentPosition();
-        long elapsed=android.os.SystemClock.elapsedRealtime()-playStartedAt;
-        // Ignore an old position reported just after a seek; a real 1x playback
-        // cannot cross the end of the selected interval before its duration.
-        if(at>=playUntil-15&&elapsed>=Math.max(0,playUntil-playFrom-100)){
+        if(at!=sourceLastReport){sourceLastReport=at;sourceLastReportAt=sourcePlayingMs;}
+        // Keep the stop guard independent of the on-screen clock.
+        // A stale position after a seek must not end a freshly started segment.
+        if(at>=playUntil-15&&sourcePlayingMs>=Math.max(0,playUntil-playFrom-100)){
             showSourceAt(Math.max(0,playUntil-1));return;
         }
-        if(at>=playFrom-250&&at<=playUntil+250&&at<=playFrom+elapsed+750){
-            lastSourcePosition=at;sourcePosition.setText("Original: "+precise(at)+" / "+precise(total)+" s");
-            originalSeek.setProgress(at);
+        // Prefer the actual media timestamp; use the monotonic active-playback
+        // clock when a device reports a stale or implausible timestamp.
+        int shown=ClipTiming.visiblePosition(playFrom,playUntil,lastSourcePosition,at,
+                sourcePlayingMs,sourcePlayingMs-sourceLastReportAt,running);
+        if(shown!=lastSourcePosition){
+            lastSourcePosition=shown;sourcePosition.setText("Original: "+precise(shown)+" / "+precise(total)+" s");
+            originalSeek.setProgress(shown);
         }
         // Do not run a second video decoder repeatedly while MediaPlayer is playing.
         handler.postDelayed(this,60);

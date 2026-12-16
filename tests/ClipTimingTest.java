@@ -11,6 +11,14 @@ public class ClipTimingTest {
             for(int t=0;t<duration;t+=step)sum+=ClipTiming.scaledFrame(t,Math.min(step,duration-t),speed);
             eq(sum,10000);
         }
-        System.out.println("ClipTiming: 10 seconds, speed and trim tests OK");
+        // Actual media clock is preferred during normal playback.
+        eq(ClipTiming.visiblePosition(0,10000,0,950,1000,0,true),950);
+        // Reject stale end-of-segment positions, but keep the counter moving.
+        eq(ClipTiming.visiblePosition(0,10000,0,9999,200,0,true),200);
+        eq(ClipTiming.visiblePosition(5000,15000,5000,5000,1000,1000,true),6000);
+        eq(ClipTiming.visiblePosition(5000,15000,6000,5000,1500,1500,false),6000);
+        eq(ClipTiming.visiblePosition(5000,15000,6000,5900,1100,0,true),6000);
+        eq(ClipTiming.visiblePosition(0,10000,9000,0,11000,11000,true),10000);
+        System.out.println("ClipTiming: trim, speed and live playhead tests OK");
     }
 }
