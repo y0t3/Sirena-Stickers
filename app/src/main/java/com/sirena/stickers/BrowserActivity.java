@@ -27,7 +27,7 @@ public final class BrowserActivity extends Activity {
     private Button back,forward,importVideo,importMoment,pageButton;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final ExecutorService io=Executors.newSingleThreadExecutor();
-    private boolean active,busy,checking,addressEditing,pageLoading;
+    private boolean active,busy,checking,addressEditing,pageLoading,audioMode;
     private int generation;
     private String currentPage="", mediaPage="", mediaSrc="";
     private int moment;
@@ -82,11 +82,11 @@ public final class BrowserActivity extends Activity {
     void message(String msg){new AlertDialog.Builder(this).setMessage(msg).setPositiveButton("Cerrar",null).show();}
     @SuppressLint("SetJavaScriptEnabled")
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);
+        super.onCreate(state);audioMode=getIntent().getBooleanExtra("audio_mode",false);
         LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(Brand.BG);
         LinearLayout title=new LinearLayout(this);title.setGravity(Gravity.CENTER_VERTICAL);title.setPadding(dp(8),dp(4),dp(8),dp(4));
         Button close=button("‹ Salir",Brand.CARD,Brand.WHITE,v->finish());title.addView(close,new LinearLayout.LayoutParams(dp(85),dp(40)));
-        TextView heading=text("Navegador · Y0sTick3r",18,Brand.CYAN);heading.setGravity(Gravity.CENTER);title.addView(heading,new LinearLayout.LayoutParams(0,-2,1));shell.addView(title);
+        TextView heading=text(audioMode?"Buscar sonido":"Navegador · Y0sTick3r",18,Brand.CYAN);heading.setGravity(Gravity.CENTER);title.addView(heading,new LinearLayout.LayoutParams(0,-2,1));shell.addView(title);
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(6),0,dp(6),dp(4));
         address=new EditText(this);address.setSingleLine(true);address.setTextColor(Brand.WHITE);address.setHintTextColor(Brand.MUTED);address.setTextSize(14);
         address.setHint("Buscar o pegar dirección");address.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
@@ -109,9 +109,9 @@ public final class BrowserActivity extends Activity {
         LinearLayout bottom=new LinearLayout(this);bottom.setOrientation(LinearLayout.VERTICAL);bottom.setPadding(dp(8),dp(6),dp(8),dp(6));bottom.setBackgroundColor(Brand.CARD);
         detected=text("Reproducí un video o mantené presionada una imagen.",13,Brand.MUTED);bottom.addView(detected);
         LinearLayout actions=new LinearLayout(this);
-        importVideo=button("Video completo",Brand.CYAN,Brand.INK,v->chooseVideo(false));importMoment=button("Desde aquí",Brand.PINK,Brand.INK,v->chooseVideo(true));
+        importVideo=button(audioMode?"Obtener audio":"Video completo",Brand.CYAN,Brand.INK,v->chooseVideo(false));importMoment=button("Desde aquí",Brand.PINK,Brand.INK,v->chooseVideo(true));
         rowButton(actions,importVideo,1);rowButton(actions,importMoment,1);bottom.addView(actions);
-        pageButton=button("Importar página / enlace",Brand.VIOLET,Brand.WHITE,v->choosePage());bottom.addView(pageButton,new LinearLayout.LayoutParams(-1,dp(40)));
+        pageButton=button(audioMode?"Obtener audio del enlace":"Importar página / enlace",Brand.VIOLET,Brand.WHITE,v->choosePage());bottom.addView(pageButton,new LinearLayout.LayoutParams(-1,dp(40)));
         shell.addView(bottom);setContentView(Brand.fixed(this,shell));
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
@@ -145,13 +145,13 @@ public final class BrowserActivity extends Activity {
             @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback callback){callback.invoke(origin,false,false);}
         });
         web.setDownloadListener((url,userAgent,disposition,mime,length)->{
-            if(BrowserLinks.https(url)&&(mime==null||mime.startsWith("video/")||mime.startsWith("image/")||BrowserLinks.directVideo(url))){
+            if(BrowserLinks.https(url)&&(mime==null||mime.startsWith("video/")||(!audioMode&&mime.startsWith("image/"))||(audioMode&&mime.startsWith("audio/"))||BrowserLinks.directVideo(url)||(audioMode&&BrowserLinks.directAudio(url)))){
                 boolean vid=BrowserLinks.directVideo(url)||(mime!=null&&mime.startsWith("video/"));
                 askImport(url,false,false,vid,0,currentPage);
             }else message("El navegador solo importa archivos multimedia compatibles.");
         });
         web.setOnLongClickListener(v->{
-            WebView.HitTestResult hit=web.getHitTestResult();
+            if(audioMode)return false;WebView.HitTestResult hit=web.getHitTestResult();
             if(hit!=null&&(hit.getType()==WebView.HitTestResult.IMAGE_TYPE||hit.getType()==WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)&&BrowserLinks.https(hit.getExtra())){
                 String url=hit.getExtra();
                 new AlertDialog.Builder(this).setTitle("Imagen encontrada").setMessage("¿Importar esta imagen para crear un sticker?").setNegativeButton("Cancelar",null)
@@ -162,6 +162,7 @@ public final class BrowserActivity extends Activity {
         if(state==null||web.restoreState(state)==null){String initial=getIntent().getStringExtra("browser_url");navigate(BrowserLinks.https(initial)?initial:BrowserLinks.HOME);}
         else {pageChanged(web.getUrl(),true);}
         shell.setFocusableInTouchMode(true);shell.requestFocus();
+        if(state==null&&audioMode&&getIntent().getBooleanExtra("audio_paste",false)){String url=getIntent().getStringExtra("browser_url");if(BrowserLinks.https(url))handler.post(()->{if(!isFinishing()&&!isDestroyed())askImport(url,AdvancedImport.supported(url),!BrowserLinks.directAudio(url)&&!BrowserLinks.directVideo(url),true,0,url);});}
     }
     void hideKeyboard(){
         if(address!=null){address.clearFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);}
@@ -183,7 +184,7 @@ public final class BrowserActivity extends Activity {
         boolean usable=detectedVideo&&!protectedMedia&&(!mediaPage.isEmpty()||!mediaSrc.isEmpty());
         importVideo.setEnabled(usable&&!busy);importMoment.setEnabled(usable&&!busy);
         pageButton.setEnabled(!busy);
-        if(!detectedVideo)detected.setText("Reproducí un video o mantené presionada una imagen.");
+        if(!detectedVideo)detected.setText(audioMode?"Reproducí un video o audio para encontrar su sonido.":"Reproducí un video o mantené presionada una imagen.");
         else if(protectedMedia)detected.setText("Reproductor protegido: no disponible para importar.");
         else if(!usable)detected.setText("Video detectado · abrí el video individual para importarlo.");
         else detected.setText((playing?"▶ Video detectado":"Video detectado · pausa")+" · "+String.format(Locale.forLanguageTag("es-AR"),"%.1f s",moment/1000.0));
@@ -194,7 +195,7 @@ public final class BrowserActivity extends Activity {
         if(!active||web==null)return;
         if(!busy&&!checking&&!pageLoading&&BrowserLinks.https(web.getUrl())){
             checking=true;int token=generation;
-            web.evaluateJavascript(PROBE,raw->{
+            web.evaluateJavascript(audioMode?PROBE.replace("querySelectorAll(\'video\')","querySelectorAll(\'video,audio\')").replace("return r.width>30","return (v.tagName===\'AUDIO\'&&!v.paused&&v.readyState>=1&&!!v.currentSrc)||r.width>30"):PROBE,raw->{
                 if(token!=generation)return;checking=false;
                 if(!active||busy||web==null)return;
                 try{
@@ -205,7 +206,7 @@ public final class BrowserActivity extends Activity {
                     detectedVideo=true;protectedMedia=j.optBoolean("protectedMedia");playing=j.optBoolean("playing");
                     String link=j.optString("link",""),src=j.optString("src","");
                     mediaPage=BrowserLinks.videoPage(url)?url:BrowserLinks.videoPage(link)?link:"";
-                    mediaSrc=BrowserLinks.directVideo(src)?src:"";
+                    mediaSrc=(BrowserLinks.directVideo(src)||(audioMode&&BrowserLinks.directAudio(src)))?src:"";
                     // On social feeds require an identifiable post, not a transient CDN address.
                     if(AdvancedImport.supported(url)&&mediaPage.isEmpty())mediaSrc="";
                     moment=BrowserLinks.startMs(j.optDouble("time",0));updateButtons();
@@ -224,7 +225,7 @@ public final class BrowserActivity extends Activity {
         if(web==null||busy)return;
         String url=web.getUrl();if(!BrowserLinks.https(url))return;
         if(protectedMedia){message("No se puede importar contenido protegido.");return;}
-        boolean advanced=BrowserLinks.videoPage(url)&&AdvancedImport.supported(url);
+        boolean advanced=(BrowserLinks.videoPage(url)||audioMode&&AdvancedImport.supported(url))&&AdvancedImport.supported(url);
         askImport(url,advanced,!advanced,advanced,0,url);
     }
     void askImport(String url,boolean advanced,boolean allowPage,boolean videoOnly,int start,String referer){
@@ -243,7 +244,10 @@ public final class BrowserActivity extends Activity {
         io.execute(()->{
             File file=null;LinkImport.Result result=null;String error=null;
             try{
-                if(advanced)file=AdvancedImport.get(this,url,stop,t->showProgress(dialog,stop,t));
+                if(audioMode){
+                    if(advanced||!allowPage||BrowserLinks.directAudio(url)||BrowserLinks.directVideo(url))file=AudioImport.get(this,url,advanced,referer,stop,t->showProgress(dialog,stop,t));
+                    else{result=LinkImport.fetch(this,url,true,true,referer,stop,t->showProgress(dialog,stop,t));if(result.file()!=null){File video=result.file();try{file=File.createTempFile("audio-", ".tmp",AudioImport.root(this));File audio=new File(AudioImport.root(this),java.util.UUID.randomUUID().toString().replace("-","")+".audio");try{AudioImport.separate(video,audio,stop);file.delete();file=audio;}catch(Exception ex){audio.delete();file.delete();file=null;throw ex;}}finally{video.delete();}}}
+                }else if(advanced)file=AdvancedImport.get(this,url,stop,t->showProgress(dialog,stop,t));
                 else{result=LinkImport.fetch(this,url,allowPage,videoOnly,referer,stop,t->showProgress(dialog,stop,t));file=result.file();}
             }catch(Exception|LinkageError ex){error=ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage();}
             final File output=file;final LinkImport.Result found=result;final String failure=error;
@@ -251,7 +255,7 @@ public final class BrowserActivity extends Activity {
                 if(isDestroyed()||isFinishing()){if(output!=null)output.delete();return;}
                 dialog.dismiss();progress=null;cancel=null;busy=false;updateButtons();
                 if(stop.get()){if(output!=null)output.delete();return;}
-                if(output!=null){pauseWebMedia();startActivity(new Intent(this,EditorActivity.class).putExtra("download_id",output.getName()).putExtra("initial_position_ms",start));return;}
+                if(output!=null){pauseWebMedia();if(audioMode){setResult(RESULT_OK,new Intent().putExtra("audio_id",output.getName()).putExtra("initial_position_ms",start));finish();}else startActivity(new Intent(this,EditorActivity.class).putExtra("download_id",output.getName()).putExtra("initial_position_ms",start));return;}
                 if(found!=null&&!found.candidates().isEmpty()){
                     String[] items=new String[found.candidates().size()];for(int i=0;i<items.length;i++)items[i]=found.candidates().get(i).label();
                     new AlertDialog.Builder(this).setTitle("Archivos encontrados").setItems(items,(d,i)->{

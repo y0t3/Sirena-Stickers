@@ -38,6 +38,7 @@ final class BrowserLinks {
         return false;
     }
     static boolean directVideo(String raw){return https(raw)&&URI.create(raw).getPath()!=null&&URI.create(raw).getPath().toLowerCase(Locale.ROOT).endsWith(".mp4");}
+    static boolean directAudio(String raw){return https(raw)&&URI.create(raw).getPath()!=null&&URI.create(raw).getPath().toLowerCase(Locale.ROOT).matches(".*\\.(mp3|m4a|aac|wav|ogg|opus|flac|webm)");}
     static int startMs(double seconds){
         return !Double.isFinite(seconds)||seconds<0?0:(int)Math.min(Integer.MAX_VALUE-1000,Math.round(seconds*1000));
     }

@@ -65,6 +65,11 @@ final class AdvancedImport {
             ok=true;return out;
         }finally{v.delete();a.delete();if(!ok)out.delete();}
     }
+    static String audioUrl(Context c,String raw,AtomicBoolean stop,Status status)throws Exception{
+        if(!supported(raw))throw new IOException("Plataforma no compatible");LinkImport.check(raw);canceled(stop);raw=normalizeInstagram(raw,stop);LinkImport.check(raw);canceled(stop);status.update("Buscando pista de audio…");
+        synchronized(AdvancedImport.class){if(!Python.isStarted())Python.start(new AndroidPlatform(c.getApplicationContext()));}
+        JSONObject info=new JSONObject(Python.getInstance().getModule("y0extract").callAttr("resolve",raw,true).toString());canceled(stop);return info.getString("url");
+    }
     static void copy(String raw,String page,File dest,AtomicBoolean stop,Status status,String phase)throws Exception{
         URL u=LinkImport.check(raw);
         for(int i=0;i<=5;i++){

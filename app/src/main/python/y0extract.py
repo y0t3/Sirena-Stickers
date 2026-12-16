@@ -84,7 +84,25 @@ ALLOWED_EXTRACTORS = ["(?i)youtube", "(?i)instagram", "(?i)tiktok",
                       "(?i)facebook", "(?i)twitter", "(?i)reddit",
                       "(?i)vimeo", "(?i)giphy"]
 
-def resolve(url):
+def select_audio(info):
+    if info.get("_type") in ("playlist", "multi_video") or info.get("is_live"):
+        raise ValueError("Solo se admite contenido individual, no emisiones ni listas.")
+    if info.get("has_drm") or info.get("availability") in ("private", "premium_only", "subscriber_only", "needs_auth"):
+        raise ValueError("El contenido requiere acceso autorizado por la plataforma.")
+    formats = info.get("formats") or [info]
+    separate = [f for f in formats if audio(f) and f.get("vcodec") == "none" and f.get("ext") in ("m4a", "mp4")]
+    combined = [f for f in formats if audio(f) and f.get("ext") == "mp4"]
+    instagram = (info.get("extractor_key") or info.get("extractor") or "").lower() == "instagram"
+    fallback = [f for f in formats if instagram and instagram_mp4(f) and f.get("acodec") != "none"]
+    if separate:
+        chosen = max(separate, key=lambda f: f.get("abr") or f.get("tbr") or 0)
+    elif combined or fallback:
+        chosen = min(combined or fallback, key=lambda f: (f.get("filesize") or f.get("filesize_approx") or float("inf"), f.get("height") or 0, f.get("tbr") or 0))
+    else:
+        raise ValueError("No hay una pista AAC/MP4 pública compatible.")
+    return {"url": chosen["url"], "audio_only": chosen.get("vcodec") == "none"}
+
+def resolve(url, audio_only=False):
     import yt_dlp
     # No accounts, cookies imported from browsers, proxy, DRM, or external JS.
     options = {"quiet": True, "no_warnings": True, "noplaylist": True,
@@ -102,4 +120,4 @@ def resolve(url):
             raise
         if not info:
             raise ValueError("No se pudo analizar el video.")
-        return json.dumps(select(info))
+        return json.dumps(select_audio(info) if audio_only else select(info))
