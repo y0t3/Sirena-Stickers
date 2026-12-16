@@ -18,13 +18,29 @@ final class VisualLayout {
         c.drawBitmap(b,null,r,new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));c.restore();
     }
     static List<Workshop.Frame> render(Workshop.Clip clip,boolean green,Spec spec)throws java.io.IOException{
-        ArrayList<Workshop.Frame> out=new ArrayList<>();boolean visible=false;
+        try{return render(clip,green,spec,null,null);}
+        catch(java.io.IOException e){throw e;}
+        catch(Exception e){throw new java.io.IOException(e);}
+    }
+    static List<Workshop.Frame> render(Workshop.Clip clip,boolean green,Spec spec,MotionCutout cutout,java.util.function.BiConsumer<Integer,Integer> progress)throws Exception{
+        ArrayList<Workshop.Frame> out=new ArrayList<>();boolean visible=false;int total=clip.frames().size(),done=0;
         try{for(Workshop.Frame frame:clip.frames()){
-            Bitmap b=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888),src=spec.photo()!=null?spec.photo():frame.image();
-            Bitmap k=green?Workshop.keyed(src,true):src;
-            try{image(new Canvas(b),k,new Spec(spec.square(),spec.zoom(),spec.x(),spec.y(),spec.contour(),null));}finally{if(k!=src)k.recycle();}
-            if(!visible&&!Workshop.bounds(b).isEmpty())visible=true;out.add(new Workshop.Frame(b,frame.ms()));
-        }if(!visible)throw new java.io.IOException("No quedó imagen dentro del recuadro. Ajustá posición o zoom.");return out;
+            Bitmap src=spec.photo()!=null?spec.photo():frame.image(),fg=src,k=src,b=null;
+            try{
+                if(cutout!=null)fg=cutout.cut(src);
+                k=green?Workshop.keyed(fg,true):fg;
+                b=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888);
+                image(new Canvas(b),k,new Spec(spec.square(),spec.zoom(),spec.x(),spec.y(),spec.contour(),null));
+                if(!visible&&!Workshop.bounds(b).isEmpty())visible=true;
+                out.add(new Workshop.Frame(b,frame.ms()));b=null;
+            }finally{
+                if(b!=null)b.recycle();
+                if(k!=src&&k!=fg)k.recycle();
+                if(fg!=src)fg.recycle();
+            }
+            done++;
+            if(progress!=null)progress.accept(done,total);
+        }if(!visible)throw new java.io.IOException(cutout!=null?"No quedó una figura visible. Probá otro modo o un tramo mejor iluminado.":"No quedó imagen dentro del recuadro. Ajustá posición o zoom.");return out;
         }catch(Exception e){for(Workshop.Frame frame:out)frame.image().recycle();throw e;}
     }
     static float defaultY(int pos){return pos==0?.14f:pos==1?.5f:.84f;}
@@ -40,3 +56,4 @@ final class VisualLayout {
         for(int i=0;i<lines.length;i++){float base=top-fm.ascent+i*line;c.drawText(lines[i],x*512,base,edge);p.setShader(new LinearGradient(0,base-sz,0,base+2,new int[]{colors[0],colors[1],colors[2]},null,Shader.TileMode.CLAMP));c.drawText(lines[i],x*512,base,p);}c.restore();
     }
 }
+

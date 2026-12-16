@@ -170,6 +170,9 @@ final class Workshop {
         return convert(c,uri,startMs,durationMs,green,text,edit,Collections.emptyList(),null,0,-1);
     }
     static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit,List<Timeline.Cue> cues,Timeline.Mask mask,int maskScope,int maskCue)throws Exception{
+        return convert(c,uri,startMs,durationMs,green,text,edit,cues,mask,maskScope,maskCue,MotionCutout.Mode.NONE,null);
+    }
+    static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit,List<Timeline.Cue> cues,Timeline.Mask mask,int maskScope,int maskCue,MotionCutout.Mode cutMode,java.util.function.BiConsumer<Integer,Integer> progress)throws Exception{
         String mime=mime(c,uri);byte[] head;
         try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("No se pudo abrir el archivo");head=new byte[12];int len=0,n;while(len<head.length&&(n=in.read(head,len,head.length-len))>0)len+=n;}
         Clip clip=null;List<Frame> normalized=null;
@@ -181,7 +184,11 @@ final class Workshop {
                 Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.getContentResolver(),uri),(d,info,src)->{d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int w=info.getSize().getWidth(),h=info.getSize().getHeight();float q=Math.min(1f,SIZE/(float)Math.max(w,h));d.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(h*q)));});
                 clip=new Clip(Collections.singletonList(new Frame(b,100)),b.getWidth(),b.getHeight());
             }else clip=video(c,uri,startMs,durationMs);
-            if(edit.visual()!=null)normalized=VisualLayout.render(clip,green,edit.visual());else{clip=crop(clip,edit);normalized=normalize(clip,green);}release(clip);clip=null;
+            if(edit.visual()!=null){
+                try(MotionCutout cutout=cutMode==MotionCutout.Mode.NONE?null:new MotionCutout(cutMode)){
+                    normalized=VisualLayout.render(clip,green,edit.visual(),cutout,progress);
+                }
+            }else{clip=crop(clip,edit);normalized=normalize(clip,green);}release(clip);clip=null;
             if(normalized.size()==1&&edit.motion()!=0){List<Frame> old=normalized;normalized=animateStill(old.get(0).image(),edit.motion());for(Frame frame:old)frame.image().recycle();}
             if(normalized.size()>1&&edit.speed()!=1){ArrayList<Frame> timed=new ArrayList<>();int elapsed=0;for(Frame frame:normalized){timed.add(new Frame(frame.image(),ClipTiming.scaledFrame(elapsed,frame.ms(),edit.speed())));elapsed+=frame.ms();}normalized=timed;}
             if(cues.isEmpty()){
@@ -244,3 +251,4 @@ final class Workshop {
         ArrayList<byte[]> audio=new ArrayList<>();for(int i=1;i<=p.count();i++)audio.add(PackStore.sound(c,p.id(),i));return PackStore.saveItems(c,p.name()+" XL",out,null,audio);
     }
 }
+
