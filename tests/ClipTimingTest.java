@@ -32,6 +32,12 @@ public class ClipTimingTest {
         eq(ClipTiming.moveStart(348000,350000,324000,10000),348000);
         eq(ClipTiming.moveEnd(360000,340000,350000,10000),350000);
         eq(ClipTiming.moveEnd(340000,340000,350000,10000),340200);
+        eq(ClipTiming.translateStart(340000,10000,324000,350000),340000);
+        eq(ClipTiming.translateStart(330000,10000,324000,350000),330000);
+        eq(ClipTiming.translateStart(360000,10000,324000,350000),340000);
+        eq(ClipTiming.translateStart(300000,10000,324000,350000),324000);
+        eq(ClipTiming.translateStart(330000,26000,324000,350000),324000);
         System.out.println("ClipTiming: trim, speed and live playhead tests OK");
     }
 }
+

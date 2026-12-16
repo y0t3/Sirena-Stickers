@@ -5,6 +5,7 @@ final class ClipTiming {
         return Math.max(0,Math.min(total-start,(int)Math.floor(MAX_STICKER_MS*(double)speed)));
     }
     static int clamp(int x,int lo,int hi){return Math.max(lo,Math.min(hi,x));}
+    static int translateStart(int target,int length,int min,int max){return clamp(target,min,max-length);}
     static int moveStart(int target,int end,int min,int maxLength){return clamp(target,Math.max(min,end-maxLength),end-MIN_SOURCE_MS);}
     static int moveEnd(int target,int start,int max,int maxLength){return clamp(target,start+MIN_SOURCE_MS,Math.min(max,start+maxLength));}
     static int boundedEnd(int total,int end,int min){return end>=min?Math.min(total,end):total;}
@@ -24,3 +25,4 @@ final class ClipTiming {
         return Math.max(8,outputMs(elapsed+duration,speed)-outputMs(elapsed,speed));
     }
 }
+

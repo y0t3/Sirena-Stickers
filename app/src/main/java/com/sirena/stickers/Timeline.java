@@ -8,10 +8,13 @@ final class Timeline {
     static int active(List<Cue> cues,int ms){for(int i=cues.size()-1;i>=0;i--){Cue c=cues.get(i);if(ms>=c.start()&&ms<c.end())return i;}return -1;}
     static void cover(List<Workshop.Frame> frames,Mask m){for(Workshop.Frame frame:frames)coverFrame(frame.image(),m);}
     static void coverFrame(Bitmap image,Mask m){
+        drawMask(new Canvas(image),m);
+    }
+    static void drawMask(Canvas canvas,Mask m){
         RectF r=new RectF(m.left()*512,m.top()*512,m.right()*512,m.bottom()*512);
         Paint p=new Paint();p.setColor(m.mode()==1?Color.WHITE:Color.BLACK);
         if(m.mode()==2)p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
-        new Canvas(image).drawRect(r,p);
+        canvas.drawRect(r,p);
     }
     // scope: 0 = whole animation; 1 = all dialogue intervals; 2 = one selected cue.
     static boolean shouldCover(Mask mask,int scope,int selected,int active){return mask!=null&&(scope==0||(active>=0&&(scope==1||active==selected)));}
@@ -46,3 +49,4 @@ final class Timeline {
         Canvas c=new Canvas(bitmap);for(int i=0;i<lines.length;i++){float base=y-fm.ascent+i*lineHeight;c.drawText(lines[i],x,base,outline);p.setShader(new LinearGradient(0,base-sz,0,base+2,new int[]{colors[0],colors[1],colors[2]},null,Shader.TileMode.CLAMP));c.drawText(lines[i],x,base,p);}
     }
 }
+
