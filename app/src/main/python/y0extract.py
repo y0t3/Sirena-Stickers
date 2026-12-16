@@ -46,6 +46,10 @@ def select(info):
     return {"video": v["url"], "audio": a["url"] if a else "", "height": v["height"],
             "has_audio": bool(a or audio(v)), "duration": duration}
 
+ALLOWED_EXTRACTORS = ["(?i)youtube", "(?i)instagram", "(?i)tiktok",
+                      "(?i)facebook", "(?i)twitter", "(?i)reddit",
+                      "(?i)vimeo", "(?i)giphy"]
+
 def resolve(url):
     import yt_dlp
     # No accounts, cookies imported from browsers, proxy, DRM, or external JS.
@@ -53,12 +57,15 @@ def resolve(url):
                "extract_flat": "in_playlist", "skip_download": True,
                "socket_timeout": 15, "retries": 1, "extractor_retries": 1,
                "cachedir": False, "format": "best/bestvideo/bestaudio",
-               "allowed_extractors": ["(?i)youtube", "(?i)instagram", "(?i)tiktok",
-                                      "(?i)facebook", "(?i)twitter", "(?i)reddit",
-                                      "(?i)vimeo", "(?i)giphy"],
+               "allowed_extractors": ALLOWED_EXTRACTORS,
                "js_runtimes": {}, "remote_components": set()}
     with yt_dlp.YoutubeDL(options) as ydl:
-        info = ydl.extract_info(url, download=False)
+        try:
+            info = ydl.extract_info(url, download=False)
+        except yt_dlp.utils.DownloadError as exc:
+            if "No suitable extractor found" in str(exc):
+                raise ValueError("El motor no reconoce este tipo de enlace. Copiá el enlace directo a un video o reel individual.") from None
+            raise
         if not info:
             raise ValueError("No se pudo analizar el video.")
         return json.dumps(select(info))

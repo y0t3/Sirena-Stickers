@@ -16,10 +16,33 @@ final class AdvancedImport {
     static boolean supported(String raw){
         try{URL u=new URL(raw);String h=u.getHost().toLowerCase(Locale.ROOT);if(!"https".equalsIgnoreCase(u.getProtocol())||u.getUserInfo()!=null)return false;for(String site:SITES)if(h.equals(site)||h.endsWith("."+site))return true;}catch(Exception ignored){}return false;
     }
+    // Resolve ordinary public HTTPS redirects only, not login pages or protected content.
+    static String normalizeInstagram(String raw,AtomicBoolean stop)throws Exception{
+        URL u=new URL(raw);
+        if(!InstagramLinks.instagram(u))return raw;
+        String canonical=InstagramLinks.canonical(u);if(canonical!=null)return canonical;
+        if(!InstagramLinks.shared(u))throw new IOException("Instagram: usá el enlace de un reel o publicación individual, no un perfil, historia o audio.");
+        for(int i=0;i<5;i++){
+            canceled(stop);u=LinkImport.check(u.toString());
+            HttpURLConnection conn=(HttpURLConnection)u.openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(12000);conn.setReadTimeout(12000);
+            conn.setRequestProperty("User-Agent","Y0Sticker/1.2.1 (Android media importer)");
+            try{
+                int code=conn.getResponseCode();
+                if(code<300||code>=400)throw new IOException("Instagram no devolvió una redirección pública al reel (HTTP "+code+"). Abrí el enlace en Instagram y copiá el enlace de la publicación.");
+                String loc=conn.getHeaderField("Location");if(loc==null)throw new IOException("Instagram: redirección sin destino");
+                URL next=new URL(u,loc);
+                if(!InstagramLinks.instagram(next))throw new IOException("Instagram: el enlace compartido no lleva a una publicación pública.");
+                canonical=InstagramLinks.canonical(next);if(canonical!=null)return canonical;
+                if(!InstagramLinks.shared(next))throw new IOException("Instagram: el enlace requiere abrir la publicación o iniciar sesión. No se puede importar directamente.");
+                u=next;
+            }finally{conn.disconnect();}
+        }
+        throw new IOException("Instagram: demasiadas redirecciones. Copiá el enlace directo del reel.");
+    }
     static void canceled(AtomicBoolean stop)throws IOException{if(stop.get())throw new IOException("Importación cancelada");}
     static File get(Context c,String raw,AtomicBoolean stop,Status status)throws Exception{
         if(!supported(raw))throw new IOException("El extractor experimental admite enlaces de plataformas conocidas. Para otras páginas usá el capturador clásico.");
-        LinkImport.check(raw);canceled(stop);status.update("Analizando el video…");
+        LinkImport.check(raw);canceled(stop);status.update("Comprobando enlace…");raw=normalizeInstagram(raw,stop);LinkImport.check(raw);canceled(stop);status.update("Analizando el video…");
         synchronized(AdvancedImport.class){if(!Python.isStarted())Python.start(new AndroidPlatform(c.getApplicationContext()));}
         JSONObject info=new JSONObject(Python.getInstance().getModule("y0extract").callAttr("resolve",raw).toString());
         canceled(stop);

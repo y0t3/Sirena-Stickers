@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Imagen","Fotos y recortes",Brand.CYAN,v->workshopOptions("image/*"));tile(r,"▶","Video / GIF","Animación y sonido",Brand.PINK,v->pickVideo());content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"T","Solo texto","Frases animadas",Brand.YELLOW,v->startActivity(new Intent(this,TextEditorActivity.class)));tile(r2,"✦","Modo meme","Texto gracioso",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class).putExtra("meme",true)));content.addView(r2);space(content,14);
         fullButton("Editar un sticker existente",CARD,WHITE,v->workshopOptions("*/*"));fullButton("Mis videos base",CARD,WHITE,v->startActivity(new Intent(this,MotionLibraryActivity.class)));
-        space(content,10);TextView footer=text("Y0Sticker · by Guiy0t3 · v1.2.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        space(content,10);TextView footer=text("Y0Sticker · by Guiy0t3 · v1.2.1",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
     }
     void renderSingles(){
         List<SingleStore.Item> singles=SingleStore.list(this);heading("Mis stickers",singles.size()+" creaciones · Tu colección personal");

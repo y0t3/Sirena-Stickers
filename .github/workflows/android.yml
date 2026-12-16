@@ -22,7 +22,12 @@ jobs:
         with:
           python-version: '3.11'
       - name: Probar selección de medios
-        run: python3 tests/test_y0extract.py
+        run: |
+          python3 -m pip install yt-dlp==2026.12.12
+          python3 tests/test_y0extract.py
+          mkdir -p "$RUNNER_TEMP/ig-check"
+          javac -d "$RUNNER_TEMP/ig-check" app/src/main/java/com/sirena/stickers/InstagramLinks.java tests/InstagramLinksTest.java
+          java -cp "$RUNNER_TEMP/ig-check" com.sirena.stickers.InstagramLinksTest
       - name: Preparar SDK Android preinstalado
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
@@ -88,11 +93,11 @@ jobs:
         if: failure()
         run: |
           find app/build -name 'lint-results-debug.txt' -exec cat {} \; 2>/dev/null || true
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Y0Sticker-1.2.0.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Y0Sticker-1.2.1.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Y0Sticker-1.2.0
-          path: Y0Sticker-1.2.0.apk
+          name: Y0Sticker-1.2.1
+          path: Y0Sticker-1.2.1.apk
       - name: Limpiar archivo de firma
         if: always()
         run: rm -f "$RUNNER_TEMP/stickerlab.p12"
