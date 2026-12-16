@@ -4,6 +4,10 @@ final class ClipTiming {
     static int maximumSource(int total,int start,float speed){
         return Math.max(0,Math.min(total-start,(int)Math.floor(MAX_STICKER_MS*(double)speed)));
     }
+    static int boundedEnd(int total,int end,int min){return end>=min?Math.min(total,end):total;}
+    static int trailingStart(int end,int maxLength){return Math.max(0,end-Math.max(0,maxLength));}
+    static int audioEnd(int total,int requested){int end=requested>=100?(total>0?Math.min(total,requested):requested):0;return end/100*100;}
+    static int audioLength(int length,int start,int end){return end>0?Math.max(0,Math.min(length,end-start)):length;}
     static int outputMs(int source,float speed){return Math.round(source/speed);}
     static int visiblePosition(int from,int until,int previous,int reported,long playingMs,long unchangedMs,boolean playing){
         if(!playing)return previous;

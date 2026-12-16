@@ -78,7 +78,7 @@ final class PackStore {
     static Pack saveItems(Context c,String name,List<byte[]> items,String fixedId)throws Exception{return saveItems(c,name,items,fixedId,Collections.nCopies(items.size(),null));}
     static Pack saveItems(Context c,String name,List<byte[]> items,String fixedId,List<byte[]> audio)throws Exception{
         if(audio.size()!=items.size())throw new IOException("Audio no asociado");for(byte[] a:audio)StickerSound.validate(a);
-        if(items.size()<3||items.size()>30)throw new IOException("Seleccioná de 3 a 30 stickers WebP (o un ZIP con ellos)");
+        if(items.isEmpty()||items.size()>30)throw new IOException("Seleccioná de 1 a 30 stickers WebP (o un ZIP con ellos)");
         Boolean animated=null;for(byte[] b:items){boolean a=validate(b);if(animated!=null&&animated!=a)throw new IOException("No se pueden mezclar estáticos y animados");animated=a;}
         String id=fixedId==null?UUID.randomUUID().toString().replace("-",""):fixedId; if(dir(c,id).exists())throw new IOException("Esta colección ya está en StickerLab"); File tmp=new File(root(c),".tmp-"+id+"-"+UUID.randomUUID());if(!tmp.mkdir())throw new IOException("No se pudo guardar");
         try{

@@ -109,7 +109,7 @@ public final class BrowserActivity extends Activity {
         LinearLayout bottom=new LinearLayout(this);bottom.setOrientation(LinearLayout.VERTICAL);bottom.setPadding(dp(8),dp(6),dp(8),dp(6));bottom.setBackgroundColor(Brand.CARD);
         detected=text("Reproducí un video o mantené presionada una imagen.",13,Brand.MUTED);bottom.addView(detected);
         LinearLayout actions=new LinearLayout(this);
-        importVideo=button(audioMode?"Obtener audio":"Video completo",Brand.CYAN,Brand.INK,v->chooseVideo(false));importMoment=button("Desde aquí",Brand.PINK,Brand.INK,v->chooseVideo(true));
+        importVideo=button(audioMode?"Obtener audio":"Video completo",Brand.CYAN,Brand.INK,v->chooseVideo(false));importMoment=button("Hasta aquí",Brand.PINK,Brand.INK,v->chooseVideo(true));
         rowButton(actions,importVideo,1);rowButton(actions,importMoment,1);bottom.addView(actions);
         pageButton=button(audioMode?"Obtener audio del enlace":"Importar página / enlace",Brand.VIOLET,Brand.WHITE,v->choosePage());bottom.addView(pageButton,new LinearLayout.LayoutParams(-1,dp(40)));
         shell.addView(bottom);setContentView(Brand.fixed(this,shell));
@@ -182,7 +182,7 @@ public final class BrowserActivity extends Activity {
     void clearDetection(){mediaPage="";mediaSrc="";moment=0;detectedVideo=false;playing=false;protectedMedia=false;updateButtons();}
     void updateButtons(){
         boolean usable=detectedVideo&&!protectedMedia&&(!mediaPage.isEmpty()||!mediaSrc.isEmpty());
-        importVideo.setEnabled(usable&&!busy);importMoment.setEnabled(usable&&!busy);
+        importVideo.setEnabled(usable&&!busy);importMoment.setEnabled(usable&&!busy&&moment>=(audioMode?100:200));
         pageButton.setEnabled(!busy);
         if(!detectedVideo)detected.setText(audioMode?"Reproducí un video o audio para encontrar su sonido.":"Reproducí un video o mantené presionada una imagen.");
         else if(protectedMedia)detected.setText("Reproductor protegido: no disponible para importar.");
@@ -215,11 +215,11 @@ public final class BrowserActivity extends Activity {
         }
         handler.postDelayed(this,850);
     }};
-    void chooseVideo(boolean fromMoment){
+    void chooseVideo(boolean untilMoment){
         if(busy||!detectedVideo||protectedMedia)return;
         String url=!mediaPage.isEmpty()?mediaPage:mediaSrc;
         if(url.isEmpty())return;
-        askImport(url,!mediaPage.isEmpty(),false,true,fromMoment?moment:0,currentPage);
+        askImport(url,!mediaPage.isEmpty(),false,true,untilMoment?moment:0,currentPage);
     }
     void choosePage(){
         if(web==null||busy)return;
@@ -231,7 +231,7 @@ public final class BrowserActivity extends Activity {
     void askImport(String url,boolean advanced,boolean allowPage,boolean videoOnly,int start,String referer){
         if(busy||!BrowserLinks.https(url))return;
         new AlertDialog.Builder(this).setTitle(audioMode?"Obtener solo audio":"Importar al editor")
-            .setMessage((start>0?"El editor comenzará en "+String.format(Locale.forLanguageTag("es-AR"),"%.1f s",start/1000.0)+".\n\n":"")+"Usá contenido propio o cuya descarga esté autorizada. No se importan cookies, cuentas ni contenido protegido.")
+            .setMessage((start>0?"El tramo disponible terminará en "+String.format(Locale.forLanguageTag("es-AR"),"%.1f s",start/1000.0)+".\n\n":"")+"Usá contenido propio o cuya descarga esté autorizada. No se importan cookies, cuentas ni contenido protegido.")
             .setNegativeButton("Cancelar",null).setPositiveButton("Importar",(d,w)->download(url,advanced,allowPage,videoOnly,start,referer)).show();
     }
     void pauseWebMedia(){
@@ -255,11 +255,11 @@ public final class BrowserActivity extends Activity {
                 if(isDestroyed()||isFinishing()){if(output!=null)output.delete();return;}
                 dialog.dismiss();progress=null;cancel=null;busy=false;updateButtons();
                 if(stop.get()){if(output!=null)output.delete();return;}
-                if(output!=null){pauseWebMedia();if(audioMode){setResult(RESULT_OK,new Intent().putExtra("audio_id",output.getName()).putExtra("initial_position_ms",start));finish();}else startActivity(new Intent(this,EditorActivity.class).putExtra("download_id",output.getName()).putExtra("initial_position_ms",start));return;}
+                if(output!=null){pauseWebMedia();if(audioMode){setResult(RESULT_OK,new Intent().putExtra("audio_id",output.getName()).putExtra("end_position_ms",start));finish();}else startActivity(new Intent(this,EditorActivity.class).putExtra("download_id",output.getName()).putExtra("end_position_ms",start));return;}
                 if(found!=null&&!found.candidates().isEmpty()){
                     String[] items=new String[found.candidates().size()];for(int i=0;i<items.length;i++)items[i]=found.candidates().get(i).label();
                     new AlertDialog.Builder(this).setTitle("Archivos encontrados").setItems(items,(d,i)->{
-                        LinkImport.Candidate c=found.candidates().get(i);askImport(c.url(),false,false,c.video(),0,found.pageUrl());
+                        LinkImport.Candidate c=found.candidates().get(i);askImport(c.url(),false,false,c.video(),start,found.pageUrl());
                     }).setNegativeButton("Cancelar",null).show();return;
                 }
                 String detail=failure==null?"No encontramos un archivo compatible en esta página.":failure.replaceAll("https?://[^\\s]+","[enlace]");
@@ -270,7 +270,7 @@ public final class BrowserActivity extends Activity {
                         android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
                         if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Error navegador",report));
                     });
-                if(advanced)err.setPositiveButton("Capturador clásico",(d,w)->askImport(url,false,true,true,0,referer));
+                if(advanced)err.setPositiveButton("Capturador clásico",(d,w)->askImport(url,false,true,true,start,referer));
                 err.show();
             });
         });

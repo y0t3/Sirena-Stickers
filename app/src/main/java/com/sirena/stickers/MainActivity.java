@@ -51,11 +51,11 @@ public class MainActivity extends Activity {
         content.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(content,14);heading("¿Qué hacemos hoy?","Tu laboratorio de memes.");
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Desde galería","Fotos, videos, GIF y stickers",Brand.CYAN,v->workshopOptions("*/*"));tile(r,"↗","Desde Internet","Navegador y enlaces",Brand.PINK,v->linkDialog(""));content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"📷","Cámara","Tomar una foto",Brand.YELLOW,v->takePhoto());tile(r2,"T","Solo texto","Frases y memes",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class)));content.addView(r2);space(content,14);
-        TextView footer=text("Y0sTick3r · by Guiy0t3 · v2.0.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        TextView footer=text("Y0sTick3r · by Guiy0t3 · v2.0.1",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
     }
     void renderSingles(){
         List<SingleStore.Item> singles=SingleStore.list(this);heading("Mis stickers",singles.size()+" creaciones · Tu colección personal");
-        fullButton("＋ Armar un pack",Brand.YELLOW,Brand.INK,v->{if(singles.size()<3){message("Guardá al menos 3 stickers del mismo tipo para crear un pack.");return;}chooseSingles();});
+        fullButton("＋ Armar un pack",Brand.YELLOW,Brand.INK,v->{if(singles.isEmpty()){message("Guardá un sticker para crear un pack.");return;}chooseSingles();});
         fullButton("Mis audios",CARD,WHITE,v->startActivity(new Intent(this,AudioLibraryActivity.class)));
         if(!MotionStore.list(this).isEmpty())fullButton("Videos base guardados",CARD,WHITE,v->startActivity(new Intent(this,MotionLibraryActivity.class)));
         if(singles.isEmpty()){space(content,16);content.addView(text("Todavía no hay stickers. ¡Creá el primero!",16,MUTED,false));fullButton("Crear sticker",Brand.VIOLET,WHITE,v->{page=0;render();});return;}
@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
     }
     void renderPacks(){
         List<PackStore.Pack> packs=PackStore.list(this);heading("Mis packs",packs.size()+" colecciones · Listas para WhatsApp");
-        fullButton("＋ Crear pack",Brand.YELLOW,Brand.INK,v->{if(SingleStore.list(this).size()<3){message("Necesitás al menos 3 stickers del mismo tipo.");return;}chooseSingles();});
+        fullButton("＋ Crear pack",Brand.YELLOW,Brand.INK,v->{if(SingleStore.list(this).isEmpty()){message("Guardá un sticker para crear un pack.");return;}chooseSingles();});
         if(packs.isEmpty())content.addView(text("Tus packs aparecerán acá. Armá uno con tus stickers.",15,MUTED,false));for(PackStore.Pack p:packs)addCard(p);
         space(content,8);fullButton("Restaurar respaldo ZIP",CARD,WHITE,v->namePack());
     }
@@ -133,24 +133,17 @@ public class MainActivity extends Activity {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(9),dp(9),dp(9),dp(9));row.setBackground(bg(CARD));
         ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.FIT_CENTER);img.setBackground(bg(Brand.INK));try{Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(SingleStore.file(this,item.id())));img.setImageDrawable(d);if(d instanceof AnimatedImageDrawable a)a.start();}catch(Exception ignored){}row.addView(img,new LinearLayout.LayoutParams(dp(84),dp(84)));
         LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);info.setPadding(dp(10),0,dp(4),0);TextView title=text(item.name(),16,WHITE,true);title.setMaxLines(2);info.addView(title);info.addView(text((item.animated()?"Animado":"Estático")+(SingleStore.soundFile(this,item.id()).isFile()?" · Con audio":""),12,MUTED,false));space(info,6);
-        Button send=button("Enviar a WhatsApp",v->sendSingle(item));Brand.action(send,Brand.CYAN,Brand.INK);send.setEnabled(!busy);info.addView(send,new LinearLayout.LayoutParams(-1,dp(38)));Button edit=button("Editar copia",v->editSingle(item));edit.setEnabled(!busy);info.addView(edit,new LinearLayout.LayoutParams(-1,dp(36)));row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+        Button send=button("Añadir a WhatsApp",v->addSingle(item));Brand.action(send,Brand.CYAN,Brand.INK);send.setEnabled(!busy);info.addView(send,new LinearLayout.LayoutParams(-1,dp(38)));Button edit=button("Editar copia",v->editSingle(item));edit.setEnabled(!busy);info.addView(edit,new LinearLayout.LayoutParams(-1,dp(36)));row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
         Button menu=button("⋯",v->singleMenu(item));Brand.action(menu,Brand.INK,WHITE);menu.setContentDescription("Opciones de "+item.name());menu.setEnabled(!busy);row.addView(menu,new LinearLayout.LayoutParams(dp(44),dp(44)));content.addView(row);space(content,8);
     }
-    void sendSingle(SingleStore.Item item){
-        ArrayList<String> apps=new ArrayList<>();for(String pkg:WhatsAppStatus.PACKAGES)try{if(getPackageManager().getApplicationInfo(pkg,0).enabled)apps.add(pkg);}catch(Exception ignored){}
-        if(apps.isEmpty()){message("No encontramos WhatsApp en este teléfono.");return;}
-        Runnable choose=()->{if(apps.size()==1)sendSingleTo(item,apps.get(0));else new AlertDialog.Builder(this).setTitle("¿A cuál WhatsApp?").setItems(apps.stream().map(WhatsAppStatus::label).toArray(String[]::new),(d,i)->sendSingleTo(item,apps.get(i))).setNegativeButton("Cancelar",null).show();};
-        String warning=SingleStore.soundFile(this,item.id()).isFile()?"Este envío individual experimental no transfiere el audio. Para conservarlo, usá un pack.":"Se abrirá WhatsApp para elegir un chat. Si se admite, podrás guardarlo como favorito desde el chat.";
-        new AlertDialog.Builder(this).setTitle("Enviar sticker individual").setMessage(warning).setNegativeButton("Cancelar",null).setPositiveButton("Continuar",(d,w)->choose.run()).show();
-    }
-    void sendSingleTo(SingleStore.Item item,String pkg){
-        try{
-            File file=SingleStore.file(this,item.id());if(file.length()>500000){message("Este sticker supera el límite del envío individual. Podés añadirlo a un pack compatible.");return;}
-            Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",file);
-            Intent in=new Intent("com.whatsapp.intent.action.SEND_STICKER").setPackage(pkg).setDataAndType(uri,"image/webp").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            in.setClipData(ClipData.newRawUri("Sticker",uri));in.putExtra("sticker_accessibility_text",item.name());
-            startActivityForResult(in,107);
-        }catch(Exception ex){message("Esta versión de WhatsApp no ofrece el envío individual compatible. Podés guardarlo como WebP o añadirlo a un pack; tu sticker sigue guardado.");}
+    void addSingle(SingleStore.Item item){
+        if(busy)return;
+        for(PackStore.Pack p:PackStore.list(this))if(p.id().equals(item.id())){add(p);return;}
+        EditText name=new EditText(this);name.setSingleLine(true);name.setText(item.name());name.selectAll();name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});
+        new AlertDialog.Builder(this).setTitle("Añadir sticker a WhatsApp").setMessage("Crearemos un pack con este único sticker. WhatsApp podría exigir tres; si lo rechaza, el pack quedará guardado para ampliarlo después.").setView(name).setNegativeButton("Cancelar",null).setPositiveButton("Añadir",(d,w)->{
+            String n=name.getText().toString().trim();final String title=n.isEmpty()?"Mi sticker":n;
+            busy=true;render();io.execute(()->{try{PackStore.Pack pack=SingleStore.createPack(this,title,Collections.singletonList(item));runOnUiThread(()->{if(isDestroyed())return;busy=false;page=2;render();add(pack);});}catch(Exception ex){finishTask(ex.getMessage());}});
+        }).show();
     }
     void editSingle(SingleStore.Item item){startActivity(new Intent(this,EditorActivity.class).putExtra("single_id",item.id()).putExtra("name",item.name()+" variante"));}
     void singleMenu(SingleStore.Item item){
@@ -162,7 +155,7 @@ public class MainActivity extends Activity {
     }
     void choosePack(SingleStore.Item item){
         List<PackStore.Pack> packs=new ArrayList<>();for(PackStore.Pack p:PackStore.list(this))if(p.animated()==item.animated()&&p.count()<30)packs.add(p);
-        if(packs.isEmpty()){message("No hay packs compatibles con espacio. Podés guardar este sticker y armar un pack cuando tengas tres.");return;}
+        if(packs.isEmpty()){new AlertDialog.Builder(this).setMessage("No hay packs compatibles con espacio. Podés crear uno con este sticker.").setNegativeButton("Cancelar",null).setPositiveButton("Crear",(d,w)->addSingle(item)).show();return;}
         String[] names=packs.stream().map(p->p.name()+" · "+p.count()).toArray(String[]::new);
         new AlertDialog.Builder(this).setTitle("Sumar a una colección").setItems(names,(d,i)->{
             PackStore.Pack p=packs.get(i);new AlertDialog.Builder(this).setTitle("Actualizar "+p.name()).setMessage("Se agrega al mismo pack, sin crear una copia. Después podés actualizarlo en WhatsApp.").setNegativeButton("Cancelar",null).setPositiveButton("Agregar",(x,y)->{busy=true;render();io.execute(()->{try{PackStore.Pack updated=SingleStore.addToPack(this,p,item);runOnUiThread(()->{if(isDestroyed())return;busy=false;page=2;render();if(updated.version()==p.version()){message("Este sticker ya estaba en el pack.");return;}new AlertDialog.Builder(this).setTitle("Pack actualizado").setMessage(updated.name()+" · "+updated.count()+" stickers. Conserva su identidad original.").setNegativeButton("Después",null).setPositiveButton("Actualizar en WhatsApp",(a,c)->add(updated)).show();});}catch(Exception e){finishTask(e.getMessage());}});}).show();
@@ -170,9 +163,9 @@ public class MainActivity extends Activity {
     }
     void chooseSingles(){
         List<SingleStore.Item> items=SingleStore.list(this);String[] names=items.stream().map(i->i.name()+(i.animated()?" · Animado":" · Estático")).toArray(String[]::new);boolean[] checked=new boolean[items.size()];
-        new AlertDialog.Builder(this).setTitle("Elegí de 3 a 30 stickers").setMultiChoiceItems(names,checked,(d,i,b)->checked[i]=b).setNegativeButton("Cancelar",null).setPositiveButton("Continuar",(d,w)->{
+        new AlertDialog.Builder(this).setTitle("Elegí de 1 a 30 stickers").setMultiChoiceItems(names,checked,(d,i,b)->checked[i]=b).setNegativeButton("Cancelar",null).setPositiveButton("Continuar",(d,w)->{
             List<SingleStore.Item> selected=new ArrayList<>();for(int i=0;i<checked.length;i++)if(checked[i])selected.add(items.get(i));
-            if(selected.size()<3||selected.size()>30){message("WhatsApp requiere de 3 a 30 por pack.");return;}boolean animated=selected.get(0).animated();for(SingleStore.Item item:selected)if(item.animated()!=animated){message("No mezcles animados y estáticos.");return;}
+            if(selected.isEmpty()||selected.size()>30){message("Elegí de 1 a 30 stickers.");return;}boolean animated=selected.get(0).animated();for(SingleStore.Item item:selected)if(item.animated()!=animated){message("No mezcles animados y estáticos.");return;}
             EditText name=new EditText(this);name.setSingleLine();name.setHint("Mi colección");
             new AlertDialog.Builder(this).setTitle("Nombre del pack").setView(name).setNegativeButton("Cancelar",null).setPositiveButton("Crear",(x,y)->{String n=name.getText().toString().trim();String label=n.isEmpty()?"Mi colección":n.substring(0,Math.min(128,n.length()));busy=true;render();io.execute(()->{String msg;try{SingleStore.createPack(this,label,selected);msg="Pack listo. Añadilo a WhatsApp."; }catch(Exception e){msg=e.getMessage();}finishTask(msg);});}).show();
         }).show();
@@ -263,10 +256,13 @@ public class MainActivity extends Activity {
     void importReport(int result,Intent data){
         String trace=StickerProvider.endTrace(pendingPack);
         String error=data!=null?data.getStringExtra("validation_error"):null;
+        boolean small=false;try{small=PackStore.find(this,pendingPack).count()<3;}catch(Exception ignored){}
         String hint=result==RESULT_OK?"Solicitud confirmada por WhatsApp. Revisá la colección en su selector de stickers.":((error==null?"WhatsApp no confirmó la operación.":error)+"\nSi el pack ya está añadido, abrilo en WhatsApp y buscá Actualizar pack, si está disponible.");
+        if(small&&result!=RESULT_OK)hint+="\nEl pack se conserva. Si WhatsApp exige tres stickers, agregá otros dos al mismo pack y volvé a intentar.";
+        final String userHint=hint;
         String detail=(pendingWhatsApp==null?"WhatsApp":WhatsAppStatus.label(pendingWhatsApp)+" "+waVersion(pendingWhatsApp))+"\n"+hint+"\nSonidos en el pack: "+pendingSounds+"\n"+trace;
         pendingPack=null;pendingWhatsApp=null;pendingSounds=0;
-        new AlertDialog.Builder(this).setTitle("WhatsApp").setMessage(hint).setPositiveButton("Cerrar",null).setNeutralButton("Detalles",(d,w)->new AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(detail).setPositiveButton("Cerrar",null).setNeutralButton("Copiar",(a,c)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Diagnóstico Y0sTick3r",detail));}).show()).show();
+        new AlertDialog.Builder(this).setTitle("WhatsApp").setMessage(userHint).setPositiveButton("Cerrar",null).setNeutralButton("Detalles",(d,w)->new AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(detail).setPositiveButton("Cerrar",null).setNeutralButton("Copiar",(a,c)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Diagnóstico Y0sTick3r",detail));}).show()).show();
     }
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);
         if(req==101&&result==RESULT_OK&&data!=null&&!busy){ArrayList<Uri> uris=new ArrayList<>();if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());}else if(data.getData()!=null)uris.add(data.getData());if(uris.isEmpty())return;
@@ -280,7 +276,7 @@ public class MainActivity extends Activity {
         if(req==103&&result==RESULT_OK&&data!=null&&data.getData()!=null&&exportId!=null&&!busy){String id=exportId;Uri dest=data.getData();exportId=null;PackStore.Pack p=PackStore.list(this).stream().filter(x->x.id().equals(id)).findFirst().orElse(null);if(p!=null){busy=true;render();io.execute(()->{String msg;try{PackStore.exportPack(this,p,dest);msg="ZIP guardado.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}}
         if(req==106&&cameraPath!=null){File captured=new File(cameraPath);cameraPath=null;if(result==RESULT_OK&&captured.length()>0){Uri u=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",captured);openEditor(u,"Foto");}else captured.delete();}
         if(req==102)importReport(result,data);
-        if(req==107&&data!=null&&data.getStringExtra("validation_error")!=null)message("WhatsApp no aceptó el envío individual: "+data.getStringExtra("validation_error"));
+        
     }
     void message(String s){new AlertDialog.Builder(this).setMessage(s).setPositiveButton("Aceptar",null).show();}
 }

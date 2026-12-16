@@ -10,7 +10,7 @@ import java.util.concurrent.ExecutorService;
 
 final class AudioActions {
     static final int INTERNET=411,LIBRARY=412,LOCAL=413;
-    record Pick(Uri uri,String label,int start){}
+    record Pick(Uri uri,String label,int start,int end){Pick(Uri uri,String label,int start){this(uri,label,start,0);}}
     interface Report{void show(String text);}
     static void internet(Activity a){
         new AlertDialog.Builder(a).setTitle("Buscar audio en Internet").setItems(new String[]{"Navegador","Pegar enlace de audio o video"},(d,i)->{
@@ -30,7 +30,7 @@ final class AudioActions {
     static void local(Activity a){a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE),LOCAL);}
     static Pick result(Activity a,int req,Intent data)throws Exception{
         if(data==null)return null;
-        if(req==INTERNET)return new Pick(Uri.fromFile(AudioImport.file(a,data.getStringExtra("audio_id"))),"Audio de Internet",data.getIntExtra("initial_position_ms",0));
+        if(req==INTERNET)return new Pick(Uri.fromFile(AudioImport.file(a,data.getStringExtra("audio_id"))),"Audio de Internet",data.getIntExtra("initial_position_ms",0),data.getIntExtra("end_position_ms",0));
         if(req==LIBRARY){File source=AudioStore.file(a,data.getStringExtra("library_id"));if(!source.isFile())throw new IOException("El audio ya no existe");
             File copy=File.createTempFile("library-", ".opus",a.getCacheDir());try(InputStream in=new FileInputStream(source)){PackStore.write(copy,PackStore.read(in,StickerSound.MAX));}return new Pick(Uri.fromFile(copy),data.getStringExtra("library_name"),0);}
         if(req==LOCAL&&data.getData()!=null){try{a.getContentResolver().takePersistableUriPermission(data.getData(),Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}return new Pick(data.getData(),"Audio del celular",0);}

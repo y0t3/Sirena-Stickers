@@ -37,7 +37,9 @@ final class SingleStore {
         try(OutputStream out=c.getContentResolver().openOutputStream(uri,"w")){if(out==null)throw new IOException("No se pudo guardar el archivo");out.write(bytes(c,id));}
     }
     static PackStore.Pack createPack(Context c,String name,List<Item> selected)throws Exception{
-        ArrayList<byte[]> b=new ArrayList<>(),audio=new ArrayList<>();for(Item i:selected){b.add(bytes(c,i.id()));audio.add(sound(c,i.id()));}return PackStore.saveItems(c,name,b,null,audio);
+        String id=selected.size()==1?selected.get(0).id():null;
+        if(id!=null&&PackStore.dir(c,id).exists())return PackStore.find(c,id);
+        ArrayList<byte[]> b=new ArrayList<>(),audio=new ArrayList<>();for(Item i:selected){b.add(bytes(c,i.id()));audio.add(sound(c,i.id()));}return PackStore.saveItems(c,name,b,id,audio);
     }
     static PackStore.Pack addToPack(Context c,PackStore.Pack p,Item item)throws Exception{
         return PackStore.append(c,p.id(),bytes(c,item.id()),sound(c,item.id()));
