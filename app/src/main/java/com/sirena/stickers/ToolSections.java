@@ -1,0 +1,42 @@
+package com.sirena.stickers;
+import android.content.Context;
+import android.view.*;
+import android.widget.*;
+import java.util.LinkedHashMap;
+final class ToolSections {
+    final Context c;final LinearLayout strip,body;final LinkedHashMap<String,LinearLayout> panels=new LinkedHashMap<>();final LinkedHashMap<String,Button> buttons=new LinkedHashMap<>();
+    String current="";Runnable onChange=()->{};
+    ToolSections(Context c,LinearLayout root){
+        this.c=c;HorizontalScrollView h=new HorizontalScrollView(c);h.setHorizontalScrollBarEnabled(false);
+        strip=new LinearLayout(c);strip.setGravity(Gravity.CENTER_VERTICAL);h.addView(strip,new HorizontalScrollView.LayoutParams(-2,-2));root.addView(h,new LinearLayout.LayoutParams(-1,-2));
+        body=new LinearLayout(c);body.setOrientation(LinearLayout.VERTICAL);root.addView(body,new LinearLayout.LayoutParams(-1,-2));
+    }
+    static void detach(View v){if(v.getParent() instanceof ViewGroup p)p.removeView(v);}
+    void add(String name,View... views){
+        LinearLayout group=new LinearLayout(c);group.setOrientation(LinearLayout.VERTICAL);
+        for(View v:views){detach(v);group.addView(v,new LinearLayout.LayoutParams(-1,-2));}
+        group.setVisibility(View.GONE);body.addView(group);panels.put(name,group);
+        Button b=new Button(c);b.setText(name);Brand.action(b,Brand.CARD,Brand.WHITE);b.setTextSize(13);b.setOnClickListener(v->show(name));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,Brand.dp(c,44));lp.setMargins(Brand.dp(c,2),0,Brand.dp(c,2),Brand.dp(c,6));strip.addView(b,lp);buttons.put(name,b);
+    }
+    void show(String name){
+        if(!panels.containsKey(name)||buttons.get(name).getVisibility()!=View.VISIBLE)return;
+        if(!name.equals(current))onChange.run();
+        current=name;
+        for(String key:panels.keySet()){boolean selected=key.equals(name);panels.get(key).setVisibility(selected?View.VISIBLE:View.GONE);Button b=buttons.get(key);Brand.action(b,selected?Brand.CYAN:Brand.CARD,selected?Brand.INK:Brand.WHITE);b.setTextSize(13);}
+    }
+    void visible(String name,boolean visible){
+        Button b=buttons.get(name);if(b==null)return;b.setVisibility(visible?View.VISIBLE:View.GONE);
+        if(!visible&&name.equals(current))for(String key:buttons.keySet())if(buttons.get(key).getVisibility()==View.VISIBLE){show(key);break;}
+    }
+    static void footer(Context c,LinearLayout shell,Button preview,Button save){
+        LinearLayout row=new LinearLayout(c);row.setPadding(Brand.dp(c,8),Brand.dp(c,5),Brand.dp(c,8),Brand.dp(c,6));row.setBackgroundColor(Brand.BG);
+        for(Button b:new Button[]{preview,save}){detach(b);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,Brand.dp(c,48),1);lp.setMargins(Brand.dp(c,3),0,Brand.dp(c,3),0);row.addView(b,lp);}
+        Brand.action(save,Brand.CYAN,Brand.INK);shell.addView(row,new LinearLayout.LayoutParams(-1,-2));
+    }
+    static void header(Context c,LinearLayout root,String title,Runnable back){
+        LinearLayout row=new LinearLayout(c);row.setGravity(Gravity.CENTER_VERTICAL);
+        Button b=new Button(c);b.setText("‹");b.setContentDescription("Volver");Brand.action(b,Brand.CARD,Brand.WHITE);b.setOnClickListener(v->back.run());row.addView(b,new LinearLayout.LayoutParams(Brand.dp(c,48),Brand.dp(c,44)));
+        TextView t=new TextView(c);t.setText(title);Brand.type(t,22,true);t.setTextColor(Brand.WHITE);t.setPadding(Brand.dp(c,10),0,0,0);row.addView(t,new LinearLayout.LayoutParams(0,-2,1));root.addView(row);
+    }
+}

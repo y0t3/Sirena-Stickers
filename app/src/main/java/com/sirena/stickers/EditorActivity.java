@@ -25,7 +25,7 @@ public final class EditorActivity extends Activity {
     final Handler handler=new Handler(Looper.getMainLooper());
     Uri uri; VideoView video; ImageView sourceImage,output; Button play,playFull,preview,save; SeekBar originalSeek; boolean fullPlayback,originalDragging; int playFrom,playUntil,lastSourcePosition; long playStartedAt,sourceTickAt,sourcePlayingMs,sourceLastReportAt; int sourceLastReport; boolean sourceBuffering;
     SeekBar start,span,size,zoom,cropX,cropY; TextView startLabel,spanLabel,sizeLabel,status,sourceLabel; EditText name,phrase;
-    CheckBox green; Spinner style,font,position,framing,speed,imageMotion; LinearLayout trim;
+    CheckBox green; Spinner style,font,position,framing,speed,imageMotion; LinearLayout trim,stillControls,movingControls,dialoguePanel; ToolSections tools;
     boolean isVideo=false,ready=false,changing=false,working=false; int total=0,revision=0;
     byte[] result,resultSound; Drawable sourceDrawable,resultDrawable; Spinner soundMode; Button listenSound; TextView soundLabel; Uri audioUri; AudioActions.Player clipPlayer; android.media.MediaPlayer soundPlayer; File soundPreview;
     final ArrayList<Timeline.Cue> cues=new ArrayList<>();Timeline.Mask mask;LinearLayout cueList;SeekBar cursor;TextView cursorLabel,activeLabel,maskLabel;Spinner coverStyle,coverScope;Button chooseMaskCue;Timeline.Cue linkedCue;TimelineView timeline;boolean selectingMask,hasAnimatedSource;float maskX,maskY;int seekRevision;
@@ -47,9 +47,9 @@ public final class EditorActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);FontCatalog.init(this);clipPlayer=new AudioActions.Player(this);uri=getIntent().getData();try{if(uri==null&&getIntent().hasExtra("download_id"))uri=Uri.fromFile(LinkImport.file(this,getIntent().getStringExtra("download_id")));if(uri==null&&getIntent().hasExtra("motion_id"))uri=Uri.fromFile(MotionStore.file(this,getIntent().getStringExtra("motion_id")));if(uri==null&&getIntent().hasExtra("single_id"))uri=Uri.fromFile(SingleStore.file(this,getIntent().getStringExtra("single_id")));}catch(Exception ex){finish();return;}if(uri==null){finish();return;}
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);setContentView(Brand.fixed(this,scroll));
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(Brand.fixed(this,shell));
         root.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(root,10);root.addView(label("Editar sticker",27,WHITE));space(root,10);
-        LinearLayout src=panel(root,"1. Archivo original");
+        LinearLayout src=panel(root,"Recortar original");
         sourceLabel=label("Abriendo archivo…",13,MUTED);src.addView(sourceLabel);
         sourceImage=new ImageView(this);sourceImage.setScaleType(ImageView.ScaleType.FIT_CENTER);sourceImage.setBackground(new Checker());src.addView(sourceImage,new LinearLayout.LayoutParams(-1,dp(208)));
         video=new VideoView(this);video.setVisibility(View.GONE);LinearLayout.LayoutParams videoParams=new LinearLayout.LayoutParams(-1,dp(208));videoParams.gravity=Gravity.CENTER_HORIZONTAL;src.addView(video,videoParams);
@@ -68,11 +68,12 @@ public final class EditorActivity extends Activity {
         LinearLayout fine=new LinearLayout(this);Button minus=btn("− 0,1 s",v->nudge(-100));Button plus=btn("+ 0,1 s",v->nudge(100));fine.addView(minus,new LinearLayout.LayoutParams(0,dp(44),1));LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(0,dp(44),1);fp.setMarginStart(dp(6));fine.addView(plus,fp);trim.addView(label("Ajustar inicio",12,MUTED));trim.addView(fine);
         LinearLayout fineEnd=new LinearLayout(this);Button endMinus=btn("− 0,1 s",v->nudgeEnd(-100)),endPlus=btn("+ 0,1 s",v->nudgeEnd(100));fineEnd.addView(endMinus,new LinearLayout.LayoutParams(0,dp(44),1));LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,dp(44),1);ep.setMarginStart(dp(6));fineEnd.addView(endPlus,ep);trim.addView(label("Ajustar fin",12,MUTED));trim.addView(fineEnd);
         trim.addView(label("La barra del original permite recorrer todo el video. Inicio y Fin delimitan el sticker. La duración final admite hasta 10 segundos según la velocidad elegida.",12,MUTED));
-        LinearLayout options=panel(root,"2. Lienzo y texto");
+        LinearLayout canvasPanel=panel(root,"Lienzo");LinearLayout options=canvasPanel;
         visualInfo=label("Área final · 512 × 512",14,Brand.CYAN);options.addView(visualInfo);
         visual=new VisualCanvas();options.addView(visual,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout modes=new LinearLayout(this);Button move=btn("Imagen",v->{visualMode=0;visual.invalidate();visualInfo.setText("Arrastrá o pellizcá la imagen · 512 × 512");}),words=btn("Texto",v->{visualMode=1;visual.invalidate();visualInfo.setText("Arrastrá o pellizcá el texto seleccionado");});modes.addView(move,new LinearLayout.LayoutParams(0,dp(46),1));LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,dp(46),1);mp.setMarginStart(dp(6));modes.addView(words,mp);options.addView(modes);space(options,5);
         LinearLayout history=new LinearLayout(this);Button backStep=btn("↶ Deshacer",v->undoGesture(false)),forwardStep=btn("↷ Rehacer",v->undoGesture(true)),reset=btn("Centrar",v->{rememberGesture();visualZoom=1;visualX=visualY=.5f;invalidatePreview();});for(Button q:new Button[]{backStep,forwardStep,reset}){LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,dp(44),1);hp.setMargins(dp(2),0,dp(2),0);history.addView(q,hp);}options.addView(history);space(options,6);
+        LinearLayout imagePanel=panel(root,"Imagen y fondo");options=imagePanel;
         photoCut=btn("Recorte libre · dibujar contorno",v->{if(ready&&!hasAnimatedSource&&!isVideo){visualMode=2;visualInfo.setText("Rodeá con el dedo lo que querés conservar");visual.invalidate();}});
         photoSmart=btn("Recorte inteligente · quitar fondo",v->smartCut());
         photoRestore=btn("Restaurar foto completa",v->{rememberGesture();cutout=null;contour=null;visualMode=0;invalidatePreview();});
@@ -81,18 +82,17 @@ public final class EditorActivity extends Activity {
         framing=choices(options,"Formato",new String[]{"Completo (sin cortar)","Cuadrado (llenar sticker)"});
         options.addView(label("Pellizcá la imagen para acercar o alejar; arrastrala dentro del borde turquesa.",12,MUTED));
         zoom=new SeekBar(this);zoom.setMax(200);cropX=new SeekBar(this);cropX.setMax(100);cropX.setProgress(50);cropY=new SeekBar(this);cropY.setMax(100);cropY.setProgress(50);
-        speed=choices(options,"Velocidad final",new String[]{"0,75×","Normal · 1×","1,25×","1,5×","2×"});speed.setSelection(1);
-        imageMotion=choices(options,"Animar una imagen fija",new String[]{"Sin movimiento","Rebote","Pulso","Temblor","Giro suave"});
-        name=field(options,"Nombre para guardar",getIntent().getStringExtra("name")==null?"":getIntent().getStringExtra("name"),128,false);
+        movingControls=new LinearLayout(this);movingControls.setOrientation(LinearLayout.VERTICAL);options.addView(movingControls);speed=choices(movingControls,"Velocidad final",new String[]{"0,75×","Normal · 1×","1,25×","1,5×","2×"});speed.setSelection(1);
+        stillControls=new LinearLayout(this);stillControls.setOrientation(LinearLayout.VERTICAL);options.addView(stillControls);imageMotion=choices(stillControls,"Animar imagen",new String[]{"Sin movimiento","Rebote","Pulso","Temblor","Giro suave"});
         green=new CheckBox(this);green.setText("Quitar fondo verde uniforme");green.setTextColor(WHITE);green.setChecked(getIntent().getBooleanExtra("green",false));options.addView(green);
-        options.addView(label("Texto opcional",14,MUTED));
+        LinearLayout textPanel=panel(root,"Texto");options=textPanel;options.addView(label("Texto opcional",14,MUTED));
         phrase=field(options,"Escribí el diálogo o una frase…", "",140,true);
         style=choices(options,"Color del texto",StickerText.STYLES);style.setSelection(4);font=FontCatalog.selector(this,options);
-        position=choices(options,"Ubicación",new String[]{"Arriba","Centro","Abajo","Subtítulo"});position.setSelection(3);
+        position=choices(options,"Ubicación",new String[]{"Arriba","Centro","Abajo"});position.setSelection(2);
         sizeLabel=label("Tamaño del texto: 64",14,WHITE);options.addView(sizeLabel);
         size=new SeekBar(this);size.setMax(68);size.setProgress(36);options.addView(size);
         options.addView(label("La posición es libre: elegí Texto y arrastralo sobre el lienzo. Las ubicaciones son puntos de partida.",12,MUTED));
-        LinearLayout dialogue=panel(root,"3. Diálogo por momentos");
+        LinearLayout dialogue=panel(root,"Diálogo por momentos");dialoguePanel=dialogue;
         dialogue.addView(label("Cada frase aparece y desaparece en su intervalo. Si agregás frases acá, se usa este diálogo en lugar del texto fijo.",13,MUTED));
         cursorLabel=label("Posición: 0,00 s",14,WHITE);dialogue.addView(cursorLabel);
         timeline=new TimelineView();dialogue.addView(timeline,new LinearLayout.LayoutParams(-1,dp(48)));
@@ -100,22 +100,18 @@ public final class EditorActivity extends Activity {
         activeLabel=label("Sin texto",15,PINK);dialogue.addView(activeLabel);
         button(dialogue,btn("+ Agregar frase",v->editCue(-1)));
         cueList=new LinearLayout(this);cueList.setOrientation(LinearLayout.VERTICAL);dialogue.addView(cueList);
-        LinearLayout repair=panel(root,"4. Cubrir texto original");
+        LinearLayout repair=panel(root,"Cubrir texto original");
         repair.addView(label("Generá una vista previa, tocá Marcar zona y arrastrá un rectángulo sobre el texto viejo. Elegí cuándo se aplica. No reconstruye lo que había detrás.",13,MUTED));
         coverStyle=choices(repair,"Tipo de parche",new String[]{"Negro","Blanco","Transparente (borrar zona)"});
         coverScope=choices(repair,"¿Cuándo cubrir el texto?",new String[]{"Todo el sticker","Durante cada subtítulo","Solo una frase"});
         chooseMaskCue=btn("Elegir frase",v->selectMaskCue());chooseMaskCue.setVisibility(View.GONE);button(repair,chooseMaskCue);
         maskLabel=label("Sin zona marcada",13,MUTED);repair.addView(maskLabel);
-        button(repair,btn("Marcar zona en la vista previa",v->{if(result==null){status.setText("Primero generá una vista previa.");output.requestFocus();return;}selectingMask=true;if(resultDrawable instanceof AnimatedImageDrawable a)a.stop();status.setText("Arrastrá sobre el texto viejo en la imagen de abajo.");output.requestFocus();}));
+        button(repair,btn("Marcar zona en la vista previa",v->{if(result==null){tools.show("Resultado");status.setText("Primero generá una vista previa y después volvé a Más.");output.requestFocus();return;}tools.show("Resultado");selectingMask=true;if(resultDrawable instanceof AnimatedImageDrawable a)a.stop();status.setText("Arrastrá sobre el texto viejo en la imagen de abajo.");output.requestFocus();}));
         button(repair,btn("Quitar parche",v->{mask=null;selectingMask=false;refreshMaskLabel();invalidatePreview();}));
-        LinearLayout audio=panel(root,"5. Sonido del sticker");
-        soundMode=choices(audio,"Audio",new String[]{"Sin sonido","Conservar audio del video","Archivo / grabación / efecto"});
-        soundLabel=label("Elegí de dónde sale el sonido.",13,MUTED);audio.addView(soundLabel);
-        button(audio,btn("Elegir audio del celular",v->{if(!working)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE),401);}));
-        button(audio,btn("Grabar mi voz",v->requestRecording()));
-        button(audio,btn("Efectos sonoros",v->chooseEffect()));
-        button(audio,btn("Buscar audio en Internet",v->{if(!working&&!recording)AudioActions.internet(this);}));
-        button(audio,btn("Mis audios",v->{if(!working&&!recording)AudioActions.library(this);}));
+        LinearLayout audio=panel(root,"Sonido");
+        soundMode=new Spinner(this);soundMode.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,new String[]{"Sin sonido","Original","Otro"}));soundMode.setSelection(0);
+        soundLabel=label("Sin sonido",13,MUTED);audio.addView(soundLabel);
+        button(audio,btn("+ Agregar / cambiar sonido",v->chooseSoundSource()));
         audioControls=new LinearLayout(this);audioControls.setOrientation(LinearLayout.VERTICAL);audio.addView(audioControls);
         audioStartLabel=label("Inicio del audio: 0,00 s",14,WHITE);audioControls.addView(audioStartLabel);audioStart=new SeekBar(this);audioStart.setMax(0);audioControls.addView(audioStart);
         audioLengthLabel=label("Duración del sonido: automática",14,WHITE);audioControls.addView(audioLengthLabel);audioLength=new SeekBar(this);audioLength.setMax(98);audioLength.setProgress(98);audioControls.addView(audioLength);
@@ -128,7 +124,7 @@ public final class EditorActivity extends Activity {
         if(getIntent().hasExtra("single_id")){File saved=SingleStore.soundFile(this,getIntent().getStringExtra("single_id"));if(saved.isFile())setAudio(Uri.fromFile(saved),"Audio guardado de la creación original");}
         soundMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){refreshAudio();invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
         refreshAudio();
-        LinearLayout out=panel(root,"6. Resultado");
+        LinearLayout out=panel(root,"Resultado");name=field(out,"Nombre para guardar",getIntent().getStringExtra("name")==null?"":getIntent().getStringExtra("name"),128,false);
         output=new ImageView(this);output.setScaleType(ImageView.ScaleType.FIT_CENTER);output.setBackground(new Checker());out.addView(output,new LinearLayout.LayoutParams(-1,dp(248)));
         output.setOnTouchListener((v,event)->{
             if(!selectingMask)return false;
@@ -157,13 +153,27 @@ public final class EditorActivity extends Activity {
         for(Spinner spinner:new Spinner[]{style,font,framing,speed,imageMotion})spinner.setOnItemSelectedListener(sel);
         position.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){textX=.5f;textY=VisualLayout.defaultY(i);invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
         speed.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){pauseSource();if(total>=200)updateTrim(false);else{refreshTimeline();refreshAudio();}invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
-        imageMotion.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){refreshTimeline();refreshAudio();invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
+        imageMotion.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){refreshTimeline();refreshAudio();updateContextTools();invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
         coverScope.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){refreshMaskLabel();if(mask!=null)invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
         coverStyle.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){if(mask!=null&&mask.mode()!=i){mask=new Timeline.Mask(mask.left(),mask.top(),mask.right(),mask.bottom(),i);invalidatePreview();}}public void onNothingSelected(AdapterView<?> a){}});
         cursor.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar bar,int ms,boolean user){refreshCursor();}public void onStartTrackingTouch(SeekBar bar){pauseSource();}public void onStopTrackingTouch(SeekBar bar){seekSource();}});
         refreshTimeline();
         SeekBar.OnSeekBarChangeListener cropListener=new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int n,boolean user){if(user)invalidatePreview();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}};for(SeekBar bar:new SeekBar[]{zoom,cropX,cropY})bar.setOnSeekBarChangeListener(cropListener);
+        root.removeAllViews();ToolSections.header(this,root,"Editar sticker",this::finish);root.addView(canvasPanel,new LinearLayout.LayoutParams(-1,-2));
+        tools=new ToolSections(this,root);tools.onChange=()->pauseSource();tools.add("Recorte",src);tools.add("Imagen",imagePanel);tools.add("Texto",textPanel,dialogue);tools.add("Sonido",audio);tools.add("Más",repair);tools.add("Resultado",out);tools.show("Recorte");ToolSections.footer(this,shell,preview,save);
         inspect();
+    }
+    void updateContextTools(){
+        if(tools==null||!ready)return;boolean moving=hasAnimatedSource||isVideo;
+        tools.visible("Recorte",moving);stillControls.setVisibility(moving?View.GONE:View.VISIBLE);movingControls.setVisibility(moving?View.VISIBLE:View.GONE);
+        dialoguePanel.setVisibility(moving||imageMotion.getSelectedItemPosition()!=0||!cues.isEmpty()?View.VISIBLE:View.GONE);
+    }
+    void chooseSoundSource(){
+        if(working||recording)return;ArrayList<String> labels=new ArrayList<>();ArrayList<Runnable> actions=new ArrayList<>();
+        labels.add("Sin sonido");actions.add(()->{soundMode.setSelection(0);soundLabel.setText("Sin sonido");refreshAudio();invalidatePreview();});
+        if(isVideo){labels.add("Conservar audio del video");actions.add(()->{soundMode.setSelection(1);soundLabel.setText("Audio original");refreshAudio();invalidatePreview();});}
+        labels.add("Buscar en Internet");actions.add(()->AudioActions.internet(this));labels.add("Archivo del celular");actions.add(()->AudioActions.local(this));labels.add("Grabar mi voz");actions.add(()->requestRecording());labels.add("Efectos sonoros");actions.add(()->chooseEffect());labels.add("Mis audios");actions.add(()->AudioActions.library(this));
+        new AlertDialog.Builder(this).setTitle("Elegir sonido").setItems(labels.toArray(new String[0]),(d,i)->actions.get(i).run()).setNegativeButton("Cancelar",null).show();
     }
     void inspect(){
         worker.execute(()->{try{
@@ -174,10 +184,10 @@ public final class EditorActivity extends Activity {
             if(image){
                 int duration=0;if(webp){try(InputStream in=getContentResolver().openInputStream(uri)){duration=Workshop.webpDuration(PackStore.read(in,20*1024*1024));}}if(gif){try(InputStream in=getContentResolver().openInputStream(uri)){byte[] b=PackStore.read(in,20*1024*1024);Movie m=Movie.decodeByteArray(b,0,b.length);if(m!=null)duration=m.duration();}}
                 Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(getContentResolver(),uri),(dec,info,src)->{int w=info.getSize().getWidth(),hh=info.getSize().getHeight();float q=Math.min(1f,512f/Math.max(w,hh));dec.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(hh*q)));});
-                final int dur=duration;Bitmap first=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),(dec,info,src)->{dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int w=info.getSize().getWidth(),hh=info.getSize().getHeight();float q=Math.min(1f,512f/Math.max(w,hh));dec.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(hh*q)));});runOnUiThread(()->{if(isDestroyed())return;sourceDrawable=d;sourceImage.setImageDrawable(d);if(d instanceof AnimatedImageDrawable a)a.start();if(dur>=200){hasAnimatedSource=true;configureTrim(dur);span.setProgress(Math.max(0,ClipTiming.maximumSource(dur,0,speedValue())-200));updateTrim(false);}sourceLabel.setText(gif?"GIF animado":webp?"WebP · "+(dur>0?seconds(dur)+" s":"imagen fija"):"Imagen");ready=true;preview.setEnabled(true);setVisualFrame(first,0);for(Button q:new Button[]{photoCut,photoSmart,photoRestore})q.setVisibility(dur<200?View.VISIBLE:View.GONE);});
+                final int dur=duration;Bitmap first=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),(dec,info,src)->{dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int w=info.getSize().getWidth(),hh=info.getSize().getHeight();float q=Math.min(1f,512f/Math.max(w,hh));dec.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(hh*q)));});runOnUiThread(()->{if(isDestroyed())return;sourceDrawable=d;sourceImage.setImageDrawable(d);if(d instanceof AnimatedImageDrawable a)a.start();if(dur>=200){hasAnimatedSource=true;configureTrim(dur);span.setProgress(Math.max(0,ClipTiming.maximumSource(dur,0,speedValue())-200));updateTrim(false);}sourceLabel.setText(gif?"GIF animado":webp?"WebP · "+(dur>0?seconds(dur)+" s":"imagen fija"):"Imagen");ready=true;preview.setEnabled(true);setVisualFrame(first,0);updateContextTools();for(Button q:new Button[]{photoCut,photoSmart,photoRestore})q.setVisibility(dur<200?View.VISIBLE:View.GONE);});
             }else{
                 runOnUiThread(()->{if(isDestroyed())return;isVideo=true;sourceImage.setVisibility(View.GONE);video.setVisibility(View.VISIBLE);play.setVisibility(View.VISIBLE);play.setEnabled(false);playFull.setVisibility(View.VISIBLE);playFull.setEnabled(false);originalSeek.setVisibility(View.VISIBLE);
-                    video.setOnPreparedListener(mp->{sourcePlayer=mp;sourceSeeking=false;pendingSeek=-1;sourcePlaybackActive=false;sourcePlayRequested=false;mp.setOnSeekCompleteListener(this::sourceSeekComplete);sourceBuffering=false;mp.setOnInfoListener((player,what,extra)->{if(what==MediaPlayer.MEDIA_INFO_BUFFERING_START||what==MediaPlayer.MEDIA_INFO_BUFFERING_END){sourceBuffering=what==MediaPlayer.MEDIA_INFO_BUFFERING_START;sourceTickAt=android.os.SystemClock.elapsedRealtime();}return false;});mp.setVolume(1,1);int d=video.getDuration();if(d<200){sourceLabel.setText("Video demasiado corto");return;}hasAnimatedSource=true;if(total==0){configureTrim(d);int initial=Math.max(0,Math.min(d-200,getIntent().getIntExtra("initial_position_ms",0)));if(initial>0){start.setProgress(initial);updateTrim(true);}}originalSeek.setMax(Math.max(0,d-1));originalSeek.setEnabled(true);ready=true;preview.setEnabled(true);play.setEnabled(true);playFull.setEnabled(true);sourceLabel.setText("Video · "+seconds(d)+" s");showSourceAt(start.getProgress());});
+                    video.setOnPreparedListener(mp->{sourcePlayer=mp;sourceSeeking=false;pendingSeek=-1;sourcePlaybackActive=false;sourcePlayRequested=false;mp.setOnSeekCompleteListener(this::sourceSeekComplete);sourceBuffering=false;mp.setOnInfoListener((player,what,extra)->{if(what==MediaPlayer.MEDIA_INFO_BUFFERING_START||what==MediaPlayer.MEDIA_INFO_BUFFERING_END){sourceBuffering=what==MediaPlayer.MEDIA_INFO_BUFFERING_START;sourceTickAt=android.os.SystemClock.elapsedRealtime();}return false;});mp.setVolume(1,1);int d=video.getDuration();if(d<200){sourceLabel.setText("Video demasiado corto");return;}hasAnimatedSource=true;if(total==0){configureTrim(d);int initial=Math.max(0,Math.min(d-200,getIntent().getIntExtra("initial_position_ms",0)));if(initial>0){start.setProgress(initial);updateTrim(true);}}originalSeek.setMax(Math.max(0,d-1));originalSeek.setEnabled(true);ready=true;preview.setEnabled(true);play.setEnabled(true);playFull.setEnabled(true);sourceLabel.setText("Video · "+seconds(d)+" s");updateContextTools();showSourceAt(start.getProgress());});
                     video.setOnCompletionListener(mp->{int end=fullPlayback?total:trimEnd();pauseSource();showSourceAt(Math.max(0,end-1));});
                     video.setOnErrorListener((mp,what,extra)->{sourcePlayer=null;sourceSeeking=false;sourcePlaybackActive=false;sourcePlayRequested=false;sourceLabel.setText("No se pudo reproducir el original");ready=false;preview.setEnabled(false);return true;});video.setVideoURI(uri);
                 });
@@ -329,7 +339,7 @@ public final class EditorActivity extends Activity {
     void stopSound(){if(soundPlayer!=null){soundPlayer.release();soundPlayer=null;}if(soundPreview!=null){soundPreview.delete();soundPreview=null;}}
     void playSound(){if(resultSound==null)return;clipPlayer.stop();pauseSource();stopSound();try{soundPreview=File.createTempFile("listen-",".opus",getCacheDir());PackStore.write(soundPreview,resultSound);soundPlayer=new android.media.MediaPlayer();soundPlayer.setDataSource(soundPreview.getAbsolutePath());soundPlayer.setOnPreparedListener(mp->{if(resultDrawable instanceof AnimatedImageDrawable a){a.stop();a.start();}mp.start();});soundPlayer.setOnCompletionListener(mp->stopSound());soundPlayer.prepareAsync();}catch(Exception ex){stopSound();status.setText("No se pudo reproducir el audio");}}
     void generate(){
-        if(!ready||working)return;if(total>=200&&finalDuration()>ClipTiming.MAX_STICKER_MS){status.setText("El sticker final no puede superar 10 segundos.");return;}final int scope=coverScope.getSelectedItemPosition(),selected=cues.indexOf(linkedCue);if(mask!=null&&((scope==1&&cues.isEmpty())||(scope==2&&selected<0))){status.setText("Elegí una frase para sincronizar el parche, o Todo el sticker.");return;}for(Timeline.Cue cue:cues)if(cue.end()>finalDuration()){status.setText("Hay frases fuera del tramo. Ajustá sus tiempos.");return;}final int rev=revision;final int offset=total>=200?start.getProgress():0,duration=total>=200?span.getProgress()+200:2500;
+        if(!ready||working)return;if(tools!=null)tools.show("Resultado");if(total>=200&&finalDuration()>ClipTiming.MAX_STICKER_MS){status.setText("El sticker final no puede superar 10 segundos.");return;}final int scope=coverScope.getSelectedItemPosition(),selected=cues.indexOf(linkedCue);if(mask!=null&&((scope==1&&cues.isEmpty())||(scope==2&&selected<0))){status.setText("Elegí una frase para sincronizar el parche, o Todo el sticker.");return;}for(Timeline.Cue cue:cues)if(cue.end()>finalDuration()){status.setText("Hay frases fuera del tramo. Ajustá sus tiempos.");return;}final int rev=revision;final int offset=total>=200?start.getProgress():0,duration=total>=200?span.getProgress()+200:2500;
         final int sound=soundMode.getSelectedItemPosition();final Uri soundUri=sound==1?uri:audioUri;if(sound==1&&!isVideo){status.setText("Para conservar audio original elegí un video.");return;}if(sound==2&&soundUri==null){status.setText("Elegí un archivo, grabación o efecto.");return;}final int soundStart=sound==1?offset:audioStart.getProgress()*100,soundDelay=audioDelay.getProgress()*100,soundLength=audioLength.getProgress()==98?9800:Math.max(1,audioLength.getProgress())*100,soundVolume=audioVolume.getProgress();
         final ArrayList<Timeline.Cue> dialogue=new ArrayList<>();for(Timeline.Cue cue:cues)dialogue.add(new Timeline.Cue(cue.start(),cue.end(),cue.text(),cue.style(),cue.position(),cue.size(),Float.isFinite(cue.x())?cue.x():.5f,Float.isFinite(cue.y())?cue.y():VisualLayout.defaultY(cue.position()),cue.font()));final Timeline.Mask patch=mask;final boolean remove=green.isChecked();
         final Workshop.Edit edit=new Workshop.Edit(framing.getSelectedItemPosition()==1,1+zoom.getProgress()/100f,cropX.getProgress()/100f,cropY.getProgress()/100f,new float[]{.75f,1f,1.25f,1.5f,2f}[speed.getSelectedItemPosition()],imageMotion.getSelectedItemPosition(),visualSpec());
