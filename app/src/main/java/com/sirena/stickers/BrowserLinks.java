@@ -2,7 +2,7 @@ package com.sirena.stickers;
 
 import java.net.URI;
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+import java.io.UnsupportedEncodingException;
 import java.util.Locale;
 
 final class BrowserLinks {
@@ -20,7 +20,7 @@ final class BrowserLinks {
         if(https(s))return s;
         if(s.matches("(?i)^[a-z][a-z0-9+.-]*://.*")||s.matches("(?i)^(javascript|intent|file|content|data|blob|http):.*"))return null;
         if(s.matches("(?i)^[a-z0-9-]+(?:\\.[a-z0-9-]+)+(?:[/?#].*)?$")&&https("https://"+s))return "https://"+s;
-        return "https://www.google.com/search?q="+URLEncoder.encode(s,StandardCharsets.UTF_8);
+        try{return "https://www.google.com/search?q="+URLEncoder.encode(s,"UTF-8");}catch(UnsupportedEncodingException impossible){throw new AssertionError(impossible);}
     }
     static boolean host(String actual,String root){return actual.equals(root)||actual.endsWith("."+root);}
     static boolean videoPage(String raw){
