@@ -203,7 +203,7 @@ public class MainActivity extends Activity {
                 if(file!=null){startActivity(new Intent(this,EditorActivity.class).putExtra("download_id",file.getName()));return;}
                 String safe=detail==null?"No se pudo obtener el video":detail.replaceAll("https?://[^\\s]+","[enlace]").trim();if(safe.length()>1200)safe=safe.substring(0,1200);
                 final String report=safe;
-                new AlertDialog.Builder(this).setTitle("No se pudo importar el video").setMessage(report).setNegativeButton("Cerrar",null).setNeutralButton("Copiar error",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Error extractor",report));}).setPositiveButton("Probar otra forma",(d,w)->importLink(url,true,true)).show();
+                new AlertDialog.Builder(this).setTitle("No se pudo importar el video").setMessage(report).setNegativeButton("Cerrar",null).setNeutralButton("Copiar error",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Error extractor",report));}).setPositiveButton("Probar otra forma",(d,w)->importLink(url,true,false)).show();
             });
         });
     }
@@ -263,7 +263,7 @@ public class MainActivity extends Activity {
     void importReport(int result,Intent data){
         String trace=StickerProvider.endTrace(pendingPack);
         String error=data!=null?data.getStringExtra("validation_error"):null;
-        String hint=result==RESULT_OK?"Solicitud confirmada por WhatsApp.":(error==null?"WhatsApp no confirmó la operación. Si el pack ya está añadido, abrilo en WhatsApp y buscá Actualizar pack.":error);
+        String hint=result==RESULT_OK?"Solicitud confirmada por WhatsApp. Revisá la colección en su selector de stickers.":((error==null?"WhatsApp no confirmó la operación.":error)+"\nSi el pack ya está añadido, abrilo en WhatsApp y buscá Actualizar pack, si está disponible.");
         String detail=(pendingWhatsApp==null?"WhatsApp":WhatsAppStatus.label(pendingWhatsApp)+" "+waVersion(pendingWhatsApp))+"\n"+hint+"\nSonidos en el pack: "+pendingSounds+"\n"+trace;
         pendingPack=null;pendingWhatsApp=null;pendingSounds=0;
         new AlertDialog.Builder(this).setTitle("WhatsApp").setMessage(hint).setPositiveButton("Cerrar",null).setNeutralButton("Detalles",(d,w)->new AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(detail).setPositiveButton("Cerrar",null).setNeutralButton("Copiar",(a,c)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Diagnóstico Y0sTick3r",detail));}).show()).show();

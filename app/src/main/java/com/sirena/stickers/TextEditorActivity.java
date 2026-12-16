@@ -35,6 +35,7 @@ public final class TextEditorActivity extends Activity {
         LinearLayout design=panel(root,"Estilo");
         palette=choices(design,"Color",StickerText.STYLES);palette.setSelection(4);
         font=FontCatalog.selector(this,design);background=choices(design,"Fondo",new String[]{"Transparente","Papel blanco","Papel crema","Negro","Amarillo"});
+        button(design,"Estilo meme rápido",v->{palette.setSelection(5);font.setSelection(3);background.setSelection(1);border.setChecked(false);depth.setChecked(false);invalidateResult();});
         position=choices(design,"Ubicación",new String[]{"Arriba","Centro","Abajo"});position.setSelection(1);
         sizeLabel=label("Tamaño: 100%",14,WHITE);design.addView(sizeLabel);size=new SeekBar(this);size.setMax(58);size.setProgress(58);design.addView(size);
         border=check(design,"Borde oscuro",true);depth=check(design,"Relieve 3D",false);shadow=check(design,"Sombra suave",false);
