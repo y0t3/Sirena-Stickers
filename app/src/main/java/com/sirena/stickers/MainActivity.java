@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Imagen","Fotos y recortes",Brand.CYAN,v->workshopOptions("image/*"));tile(r,"▶","Video / GIF","Animación y sonido",Brand.PINK,v->pickVideo());content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"T","Solo texto","Frases animadas",Brand.YELLOW,v->startActivity(new Intent(this,TextEditorActivity.class)));tile(r2,"✦","Modo meme","Texto gracioso",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class).putExtra("meme",true)));content.addView(r2);space(content,14);
         fullButton("Editar un sticker existente",CARD,WHITE,v->workshopOptions("*/*"));fullButton("Mis videos base",CARD,WHITE,v->startActivity(new Intent(this,MotionLibraryActivity.class)));
-        space(content,10);TextView footer=text("Y0Sticker · by Guiy0t3 · v1.3.2",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        space(content,10);TextView footer=text("Y0sTick3r · by Guiy0t3 · v1.4.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
     }
     void renderSingles(){
         List<SingleStore.Item> singles=SingleStore.list(this);heading("Mis stickers",singles.size()+" creaciones · Tu colección personal");
@@ -103,12 +103,12 @@ public class MainActivity extends Activity {
             for(String pkg:WhatsAppStatus.PACKAGES){int result=WhatsAppStatus.check(this,p.id(),pkg);if(result==1||result==-1)open.add(pkg);if(result==-1)uncertain=true;}
             final boolean unknown=uncertain;runOnUiThread(()->{busy=false;if(isDestroyed())return;render();
                 AlertDialog.Builder d=new AlertDialog.Builder(this).setTitle("Eliminar "+p.name());
-                if(open.isEmpty())d.setMessage("Se borrará esta colección de Y0Sticker. Podés volver a importarla desde su ZIP.").setPositiveButton("Eliminar", (x,y)->deleteLocal(p));
+                if(open.isEmpty())d.setMessage("Se borrará esta colección de Y0sTick3r. Podés volver a importarla desde su ZIP.").setPositiveButton("Eliminar", (x,y)->deleteLocal(p));
                 else {
                     String where=String.join(" y ",open.stream().map(WhatsAppStatus::label).toArray(String[]::new));
-                    d.setMessage((unknown?"No pudimos confirmar todo el estado. ":"")+"Para quitar el pack de "+where+", abrí una conversación, entrá en stickers, tocá + / Mis stickers y eliminá la colección. Volvé a Y0Sticker y tocá Eliminar nuevamente. Si lo borrás solo de Y0Sticker, WhatsApp podría conservar una copia.")
+                    d.setMessage((unknown?"No pudimos confirmar todo el estado. ":"")+"Para quitar el pack de "+where+", abrí una conversación, entrá en stickers, tocá + / Mis stickers y eliminá la colección. Volvé a Y0sTick3r y tocá Eliminar nuevamente. Si lo borrás solo de Y0sTick3r, WhatsApp podría conservar una copia.")
                     .setPositiveButton("Abrir WhatsApp",(x,y)->openWhatsApp(open))
-                    .setNeutralButton("Solo de Y0Sticker",(x,y)->new AlertDialog.Builder(this).setTitle("¿Eliminar solo de Sirena?").setMessage("El pack puede seguir en WhatsApp. No se borrarán mensajes ni chats.").setNegativeButton("Cancelar",null).setPositiveButton("Eliminar",(z,w)->deleteLocal(p)).show());
+                    .setNeutralButton("Solo de Y0sTick3r",(x,y)->new AlertDialog.Builder(this).setTitle("¿Eliminar solo de Y0sTick3r?").setMessage("El pack puede seguir en WhatsApp. No se borrarán mensajes ni chats.").setNegativeButton("Cancelar",null).setPositiveButton("Eliminar",(z,w)->deleteLocal(p)).show());
                 }
                 d.setNegativeButton("Cancelar",null).show();
             });
@@ -119,7 +119,7 @@ public class MainActivity extends Activity {
         Intent launch=getPackageManager().getLaunchIntentForPackage(apps.get(0));
         if(launch==null){message("Abrí WhatsApp desde el inicio del teléfono.");return;}startActivity(launch);
     }
-    void deleteLocal(PackStore.Pack p){if(busy)return;busy=true;render();io.execute(()->{String msg;try{PackStore.deletePack(this,p.id());msg="Colección eliminada de Y0Sticker.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}
+    void deleteLocal(PackStore.Pack p){if(busy)return;busy=true;render();io.execute(()->{String msg;try{PackStore.deletePack(this,p.id());msg="Colección eliminada de Y0sTick3r.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}
     void exportPack(PackStore.Pack p){exportId=p.id();Intent in=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,p.name().replaceAll("[^a-zA-Z0-9 _-]","_")+".zip");startActivityForResult(in,103);}
     void finishTask(String msg){runOnUiThread(()->{busy=false;if(isDestroyed())return;if(msg!=null&&(msg.startsWith("Pack listo")||msg.startsWith("Pack actualizado")||msg.startsWith("Copia de prueba")||msg.startsWith("Copia sin sonido")||msg.startsWith("Copia XL")))page=2;render();message(msg==null?"No se pudo completar la operación":msg);});}
     void optimizePack(PackStore.Pack p){
@@ -247,7 +247,7 @@ public class MainActivity extends Activity {
         String error=data!=null?data.getStringExtra("validation_error"):null;
         String detail=(pendingWhatsApp==null?"WhatsApp":WhatsAppStatus.label(pendingWhatsApp)+" "+waVersion(pendingWhatsApp))+"\n"+(result==RESULT_OK?"Pack confirmado":error==null?"Importación no confirmada":error)+"\nSonidos en el pack: "+pendingSounds+"\n"+trace;
         pendingPack=null;pendingWhatsApp=null;pendingSounds=0;
-        new AlertDialog.Builder(this).setTitle("Resultado de WhatsApp").setMessage(detail).setPositiveButton("Cerrar",null).setNeutralButton("Copiar diagnóstico",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Diagnóstico Y0Sticker",detail));}).show();
+        new AlertDialog.Builder(this).setTitle("Resultado de WhatsApp").setMessage(detail).setPositiveButton("Cerrar",null).setNeutralButton("Copiar diagnóstico",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Diagnóstico Y0sTick3r",detail));}).show();
     }
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);
         if(req==101&&result==RESULT_OK&&data!=null&&!busy){ArrayList<Uri> uris=new ArrayList<>();if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());}else if(data.getData()!=null)uris.add(data.getData());if(uris.isEmpty())return;

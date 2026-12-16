@@ -44,9 +44,9 @@ final class Brand {
     }
     static ImageView artwork(Context c,boolean splash){
         ImageView image=new ImageView(c);
-        image.setImageResource(splash?R.drawable.y0_splash:R.drawable.y0_banner);
+        image.setImageResource(splash?R.drawable.y0t3_splash:R.drawable.y0t3_banner);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setAdjustViewBounds(!splash);
-        image.setContentDescription("Y0Sticker. Si hay foto, hay sticker..");
+        image.setContentDescription("Y0sTick3r. Si hay foto, hay sticker..");
         if(!splash){image.setBackground(panel(c,0xff201031,14));image.setClipToOutline(true);}
         return image;
     }

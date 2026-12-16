@@ -112,3 +112,6 @@ Barra independiente del original, reproducción desde su posición hasta el fin,
 
 ## v1.3.2 — Contador en vivo del original
 Separa el contador visual del guardado de fin del tramo. Prefiere la posición real del reproductor y recurre al reloj monotónico de reproducción activa si el timestamp se congela o es incompatible con el tiempo transcurrido. Actualiza cada 60 ms, no retrocede entre seeks y se detiene durante pausa/buffering. Mantiene el control de fin del tramo y los límites finales de v1.3.1. Tests de contador en ClipTimingTest. La reproducción en el dispositivo debe comprobarse; no se conoce el motivo específico de los timestamps observados. Marca gráfica pendiente; firma y datos intactos.
+
+## v1.4.0 — Y0sTick3r
+Cambio exclusivamente gráfico y del nombre visible: Y0, T y 3 en celeste, s, ick y r en violeta. Nuevos recursos aprobados y0t3_banner.webp, y0t3_splash.webp y y0t3_icon.png en app/src/main/res/drawable-nodpi. Se mantiene y0_wallpaper.webp sin modificaciones. Se conservan package ID com.sirena.stickers, autoridad del proveedor, firma permanente, almacenamiento, editor y capturador de v1.3.2. La compilación queda pendiente hasta subir los tres recursos gráficos; la CI comprueba su existencia.
