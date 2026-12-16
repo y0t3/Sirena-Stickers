@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
         Button addButton=button("Añadir / actualizar",v->add(p));Brand.action(addButton,Brand.CYAN,Brand.INK);addButton.setEnabled(!busy);actions.addView(addButton,new LinearLayout.LayoutParams(0,dp(48),1));
         Button more=button("⋯",v->packMenu(p,sounds));Brand.action(more,Brand.INK,WHITE);more.setContentDescription("Más opciones del pack "+p.name());more.setEnabled(!busy);LinearLayout.LayoutParams moreLp=new LinearLayout.LayoutParams(dp(52),dp(48));moreLp.setMarginStart(dp(6));actions.addView(more,moreLp);card.addView(actions);space(card,6);
         TextView status=text("Comprobando WhatsApp…",12,MUTED,false);card.addView(status);
-        io.execute(()->{String result=statusText(p);runOnUiThread(()->{if(!isDestroyed())status.setText(result);});});
+        io.execute(()->{String result=statusText(p);runOnUiThread(()->{if(!isDestroyed()){status.setText(result);if(result.startsWith("Añadido"))addButton.setText("Actualizar / añadir");}});});
         content.addView(card);space(content,12);
     }
     void advancedPack(PackStore.Pack p,int sounds){

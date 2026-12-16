@@ -29,6 +29,11 @@ final class ToolSections {
         Button b=buttons.get(name);if(b==null)return;b.setVisibility(visible?View.VISIBLE:View.GONE);
         if(!visible&&name.equals(current))for(String key:buttons.keySet())if(buttons.get(key).getVisibility()==View.VISIBLE){show(key);break;}
     }
+    void reveal(String name){
+        show(name);
+        body.post(()->{android.view.ViewParent p=body.getParent();while(p!=null&&!(p instanceof ScrollView))p=p.getParent();if(p instanceof ScrollView scroll)scroll.smoothScrollTo(0,Math.max(0,body.getTop()-Brand.dp(c,54)));});
+    }
+    void enableAll(boolean enabled){for(Button b:buttons.values())b.setEnabled(enabled||b.getText().toString().equals("Recorte"));}
     static void footer(Context c,LinearLayout shell,Button preview,Button save){
         LinearLayout row=new LinearLayout(c);row.setPadding(Brand.dp(c,8),Brand.dp(c,5),Brand.dp(c,8),Brand.dp(c,6));row.setBackgroundColor(Brand.BG);
         for(Button b:new Button[]{preview,save}){detach(b);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,Brand.dp(c,48),1);lp.setMargins(Brand.dp(c,3),0,Brand.dp(c,3),0);row.addView(b,lp);}

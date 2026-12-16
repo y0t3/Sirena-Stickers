@@ -70,7 +70,7 @@ public final class EditorActivity extends Activity {
         trim.addView(label("La barra del original permite recorrer todo el video. Inicio y Fin delimitan el sticker. La duración final admite hasta 10 segundos según la velocidad elegida.",12,MUTED));
         LinearLayout canvasPanel=panel(root,"Lienzo");LinearLayout options=canvasPanel;
         visualInfo=label("Área final · 512 × 512",14,Brand.CYAN);options.addView(visualInfo);
-        visual=new VisualCanvas();options.addView(visual,new LinearLayout.LayoutParams(-1,-2));
+        visual=new VisualCanvas();LinearLayout.LayoutParams canvasSize=new LinearLayout.LayoutParams(-1,-2);canvasSize.gravity=Gravity.CENTER_HORIZONTAL;options.addView(visual,canvasSize);
         LinearLayout modes=new LinearLayout(this);Button move=btn("Imagen",v->{visualMode=0;visual.invalidate();visualInfo.setText("Arrastrá o pellizcá la imagen · 512 × 512");}),words=btn("Texto",v->{visualMode=1;visual.invalidate();visualInfo.setText("Arrastrá o pellizcá el texto seleccionado");});modes.addView(move,new LinearLayout.LayoutParams(0,dp(46),1));LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,dp(46),1);mp.setMarginStart(dp(6));modes.addView(words,mp);options.addView(modes);space(options,5);
         LinearLayout history=new LinearLayout(this);Button backStep=btn("↶ Deshacer",v->undoGesture(false)),forwardStep=btn("↷ Rehacer",v->undoGesture(true)),reset=btn("Centrar",v->{rememberGesture();visualZoom=1;visualX=visualY=.5f;invalidatePreview();});for(Button q:new Button[]{backStep,forwardStep,reset}){LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,dp(44),1);hp.setMargins(dp(2),0,dp(2),0);history.addView(q,hp);}options.addView(history);space(options,6);
         LinearLayout imagePanel=panel(root,"Imagen y fondo");options=imagePanel;
@@ -106,7 +106,7 @@ public final class EditorActivity extends Activity {
         coverScope=choices(repair,"¿Cuándo cubrir el texto?",new String[]{"Todo el sticker","Durante cada subtítulo","Solo una frase"});
         chooseMaskCue=btn("Elegir frase",v->selectMaskCue());chooseMaskCue.setVisibility(View.GONE);button(repair,chooseMaskCue);
         maskLabel=label("Sin zona marcada",13,MUTED);repair.addView(maskLabel);
-        button(repair,btn("Marcar zona en la vista previa",v->{if(result==null){tools.show("Resultado");status.setText("Primero generá una vista previa y después volvé a Más.");output.requestFocus();return;}tools.show("Resultado");selectingMask=true;if(resultDrawable instanceof AnimatedImageDrawable a)a.stop();status.setText("Arrastrá sobre el texto viejo en la imagen de abajo.");output.requestFocus();}));
+        button(repair,btn("Marcar zona en la vista previa",v->{if(result==null){tools.reveal("Resultado");status.setText("Primero generá una vista previa y después volvé a Más.");output.requestFocus();return;}tools.reveal("Resultado");selectingMask=true;if(resultDrawable instanceof AnimatedImageDrawable a)a.stop();status.setText("Arrastrá sobre el texto viejo en la imagen de abajo.");output.requestFocus();}));
         button(repair,btn("Quitar parche",v->{mask=null;selectingMask=false;refreshMaskLabel();invalidatePreview();}));
         LinearLayout audio=panel(root,"Sonido");
         soundMode=new Spinner(this);soundMode.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,new String[]{"Sin sonido","Original","Otro"}));soundMode.setSelection(0);
@@ -160,11 +160,11 @@ public final class EditorActivity extends Activity {
         refreshTimeline();
         SeekBar.OnSeekBarChangeListener cropListener=new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int n,boolean user){if(user)invalidatePreview();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}};for(SeekBar bar:new SeekBar[]{zoom,cropX,cropY})bar.setOnSeekBarChangeListener(cropListener);
         root.removeAllViews();ToolSections.header(this,root,"Editar sticker",this::finish);root.addView(canvasPanel,new LinearLayout.LayoutParams(-1,-2));
-        tools=new ToolSections(this,root);tools.onChange=()->pauseSource();tools.add("Recorte",src);tools.add("Imagen",imagePanel);tools.add("Texto",textPanel,dialogue);tools.add("Sonido",audio);tools.add("Más",repair);tools.add("Resultado",out);tools.show("Recorte");ToolSections.footer(this,shell,preview,save);
+        tools=new ToolSections(this,root);tools.onChange=()->{pauseSource();if(isVideo){sourcePlayer=null;sourceSeeking=false;pendingSeek=-1;}};tools.add("Recorte",src);tools.add("Imagen",imagePanel);tools.add("Texto",textPanel,dialogue);tools.add("Sonido",audio);tools.add("Más",repair);tools.add("Resultado",out);tools.show("Recorte");tools.enableAll(false);ToolSections.footer(this,shell,preview,save);
         inspect();
     }
     void updateContextTools(){
-        if(tools==null||!ready)return;boolean moving=hasAnimatedSource||isVideo;
+        if(tools==null||!ready)return;tools.enableAll(true);boolean moving=hasAnimatedSource||isVideo;
         tools.visible("Recorte",moving);stillControls.setVisibility(moving?View.GONE:View.VISIBLE);movingControls.setVisibility(moving?View.VISIBLE:View.GONE);
         dialoguePanel.setVisibility(moving||imageMotion.getSelectedItemPosition()!=0||!cues.isEmpty()?View.VISIBLE:View.GONE);
     }
@@ -339,7 +339,7 @@ public final class EditorActivity extends Activity {
     void stopSound(){if(soundPlayer!=null){soundPlayer.release();soundPlayer=null;}if(soundPreview!=null){soundPreview.delete();soundPreview=null;}}
     void playSound(){if(resultSound==null)return;clipPlayer.stop();pauseSource();stopSound();try{soundPreview=File.createTempFile("listen-",".opus",getCacheDir());PackStore.write(soundPreview,resultSound);soundPlayer=new android.media.MediaPlayer();soundPlayer.setDataSource(soundPreview.getAbsolutePath());soundPlayer.setOnPreparedListener(mp->{if(resultDrawable instanceof AnimatedImageDrawable a){a.stop();a.start();}mp.start();});soundPlayer.setOnCompletionListener(mp->stopSound());soundPlayer.prepareAsync();}catch(Exception ex){stopSound();status.setText("No se pudo reproducir el audio");}}
     void generate(){
-        if(!ready||working)return;if(tools!=null)tools.show("Resultado");if(total>=200&&finalDuration()>ClipTiming.MAX_STICKER_MS){status.setText("El sticker final no puede superar 10 segundos.");return;}final int scope=coverScope.getSelectedItemPosition(),selected=cues.indexOf(linkedCue);if(mask!=null&&((scope==1&&cues.isEmpty())||(scope==2&&selected<0))){status.setText("Elegí una frase para sincronizar el parche, o Todo el sticker.");return;}for(Timeline.Cue cue:cues)if(cue.end()>finalDuration()){status.setText("Hay frases fuera del tramo. Ajustá sus tiempos.");return;}final int rev=revision;final int offset=total>=200?start.getProgress():0,duration=total>=200?span.getProgress()+200:2500;
+        if(!ready||working)return;if(tools!=null)tools.reveal("Resultado");if(total>=200&&finalDuration()>ClipTiming.MAX_STICKER_MS){status.setText("El sticker final no puede superar 10 segundos.");return;}final int scope=coverScope.getSelectedItemPosition(),selected=cues.indexOf(linkedCue);if(mask!=null&&((scope==1&&cues.isEmpty())||(scope==2&&selected<0))){status.setText("Elegí una frase para sincronizar el parche, o Todo el sticker.");return;}for(Timeline.Cue cue:cues)if(cue.end()>finalDuration()){status.setText("Hay frases fuera del tramo. Ajustá sus tiempos.");return;}final int rev=revision;final int offset=total>=200?start.getProgress():0,duration=total>=200?span.getProgress()+200:2500;
         final int sound=soundMode.getSelectedItemPosition();final Uri soundUri=sound==1?uri:audioUri;if(sound==1&&!isVideo){status.setText("Para conservar audio original elegí un video.");return;}if(sound==2&&soundUri==null){status.setText("Elegí un archivo, grabación o efecto.");return;}final int soundStart=sound==1?offset:audioStart.getProgress()*100,soundDelay=audioDelay.getProgress()*100,soundLength=audioLength.getProgress()==98?9800:Math.max(1,audioLength.getProgress())*100,soundVolume=audioVolume.getProgress();
         final ArrayList<Timeline.Cue> dialogue=new ArrayList<>();for(Timeline.Cue cue:cues)dialogue.add(new Timeline.Cue(cue.start(),cue.end(),cue.text(),cue.style(),cue.position(),cue.size(),Float.isFinite(cue.x())?cue.x():.5f,Float.isFinite(cue.y())?cue.y():VisualLayout.defaultY(cue.position()),cue.font()));final Timeline.Mask patch=mask;final boolean remove=green.isChecked();
         final Workshop.Edit edit=new Workshop.Edit(framing.getSelectedItemPosition()==1,1+zoom.getProgress()/100f,cropX.getProgress()/100f,cropY.getProgress()/100f,new float[]{.75f,1f,1.25f,1.5f,2f}[speed.getSelectedItemPosition()],imageMotion.getSelectedItemPosition(),visualSpec());
@@ -381,7 +381,7 @@ public final class EditorActivity extends Activity {
     final class VisualCanvas extends View {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);float lastX,lastY,dist;int activeCue=-1;ArrayList<Float> path=new ArrayList<>();Bitmap keyedCache,keyedSource;boolean gesture;
         VisualCanvas(){super(EditorActivity.this);setContentDescription("Lienzo de sticker de 512 por 512");setFocusable(true);}
-        @Override protected void onMeasure(int w,int h){int width=MeasureSpec.getSize(w);setMeasuredDimension(width,width);}
+        @Override protected void onMeasure(int w,int h){int width=Math.min(MeasureSpec.getSize(w),dp(330));setMeasuredDimension(width,width);}
         @Override protected void onDraw(Canvas c){super.onDraw(c);float side=getWidth();if(side<=0)return;c.save();c.scale(side/512,side/512);
             for(int y=0;y<512;y+=32)for(int x=0;x<512;x+=32){paint.setColor((((x+y)/32)&1)==0?0xff3c2c4c:0xff2a1e38);paint.setStyle(Paint.Style.FILL);c.drawRect(x,y,x+32,y+32,paint);}
             Bitmap b=cutout!=null?cutout:visualFrame;VisualLayout.Spec spec=visualSpec();

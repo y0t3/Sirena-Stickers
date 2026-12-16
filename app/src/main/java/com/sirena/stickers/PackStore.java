@@ -106,24 +106,16 @@ final class PackStore {
         }
         if(old.count()>=30)throw new IOException("El pack ya tiene 30 stickers");
         int next=old.count()+1;long version=Math.addExact(old.version(),1);
-        File img=new File(folder,String.format(Locale.ROOT,"%02d.webp",next)),snd=new File(folder,soundName(next)),meta=new File(folder,"pack.json"),tmp=new File(folder,".pack-next");
-        boolean committed=false;
-        try{
-            // Leftover unpublished assets from an interrupted append may be replaced.
-            writeSync(img,image);if(audio!=null)writeSync(snd,audio);else if(snd.exists()&&!snd.delete())throw new IOException("No se pudo limpiar el audio anterior");
-            JSONObject j=new JSONObject(new String(java.nio.file.Files.readAllBytes(meta.toPath()),java.nio.charset.StandardCharsets.UTF_8));
-            j.put("count",next).put("image_data_version",version);writeSync(tmp,j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            java.nio.file.Files.move(tmp.toPath(),meta.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            committed=true;
-        }finally{tmp.delete();if(!committed){img.delete();snd.delete();}}
+        JSONObject j=new JSONObject(new String(java.nio.file.Files.readAllBytes(new File(folder,"pack.json").toPath()),java.nio.charset.StandardCharsets.UTF_8));
+        j.put("count",next).put("image_data_version",version);
+        PackAppendFiles.commit(folder,next,image,audio,j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         notifyChange(c,id);return new Pack(id,old.name(),old.animated(),next,version);
     }
-    static void writeSync(File f,byte[] bytes)throws IOException{try(FileOutputStream out=new FileOutputStream(f)){out.write(bytes);out.getFD().sync();}}
     static void notifyChange(Context c,String id){
         for(String path:new String[]{"metadata","metadata/"+id,"stickers/"+id})
             c.getContentResolver().notifyChange(Uri.parse("content://"+AUTH+"/"+path),null);
     }
-    static void deletePack(Context c,String id)throws IOException{
+    static synchronized void deletePack(Context c,String id)throws IOException{
         File f=dir(c,id);if(!f.exists())return;
         File trash=new File(root(c),".deleted-"+id+"-"+UUID.randomUUID());
         if(!f.renameTo(trash))throw new IOException("No se pudo quitar el pack");
