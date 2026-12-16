@@ -51,32 +51,30 @@ final class AdvancedImport {
         boolean ok=false;
         try{
             int h=info.optInt("height",0);status.update(h>0?"Descargando video · altura "+h+" px…":"Descargando video…");
-            copy(info.getString("video"),raw,v,LinkImport.MAX_FILE,stop);
+            copy(info.getString("video"),raw,v,stop,status,"Descargando video");
             String audio=info.optString("audio","");
             if(!audio.isEmpty()){
                 status.update("Descargando pista de audio…");
-                copy(audio,raw,a,LinkImport.MAX_FILE-v.length(),stop);
-                canceled(stop);status.update("Uniendo video y sonido…");mux(v,a,out,stop);
+                copy(audio,raw,a,stop,status,"Descargando audio");
+                canceled(stop);status.update("Uniendo video y sonido…");long needed=Math.addExact(v.length(),a.length());ImportStorage.check(out.getParentFile(),Math.addExact(needed,Math.max(1024L*1024,needed/20)));mux(v,a,out,stop);
             }else if(!v.renameTo(out))throw new IOException("No se pudo guardar el video");
-            canceled(stop);if(out.length()>LinkImport.MAX_FILE)throw new IOException("El archivo supera 50 MB");
+            canceled(stop);
             LinkImport.validateVideo(out);
-            if(info.optBoolean("verify_tracks")){status.update("Comprobando formato de Instagram…");verifyInstagramTracks(out,stop); }
+            if(info.optBoolean("verify_tracks")){status.update("Comprobando formato de video…");verifyInstagramTracks(out,stop); }
             if(info.optBoolean("has_audio")&&!hasAudio(out))throw new IOException("El archivo no contiene la pista de audio esperada");
-            MediaMetadataRetriever mm=new MediaMetadataRetriever();
-            try{mm.setDataSource(out.getAbsolutePath());String d=mm.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);if(d!=null&&Long.parseLong(d)>180000)throw new IOException("El video supera los 3 minutos");}finally{try{mm.release();}catch(Exception ignored){}}
             ok=true;return out;
         }finally{v.delete();a.delete();if(!ok)out.delete();}
     }
-    static void copy(String raw,String page,File dest,long limit,AtomicBoolean stop)throws Exception{
-        if(limit<=0)throw new IOException("El archivo supera 50 MB");URL u=LinkImport.check(raw);
+    static void copy(String raw,String page,File dest,AtomicBoolean stop,Status status,String phase)throws Exception{
+        URL u=LinkImport.check(raw);
         for(int i=0;i<=5;i++){
             canceled(stop);HttpURLConnection conn=(HttpURLConnection)u.openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(15000);
             conn.setRequestProperty("User-Agent","Y0Sticker/1.2 (Android media importer)");conn.setRequestProperty("Accept-Encoding","identity");String ref=LinkImport.referrer(page,u);if(ref!=null)conn.setRequestProperty("Referer",ref);
             try{int code=conn.getResponseCode();if(code>=300&&code<400){String loc=conn.getHeaderField("Location");if(loc==null)throw new IOException("Redirección inválida");u=LinkImport.check(new URL(u,loc).toString());continue;}
                 if(code!=200&&!(code==206&&conn.getHeaderField("Content-Range")!=null&&LinkImport.completeRange(conn.getHeaderField("Content-Range"))))throw new IOException("La fuente no permite descargar el archivo (HTTP "+code+" · "+u.getHost()+")");
-                long size=conn.getContentLengthLong();if(size>limit)throw new IOException("El archivo supera 50 MB");
-                long count=0;try(InputStream in=conn.getInputStream();OutputStream out=new FileOutputStream(dest)){byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1){canceled(stop);count+=n;if(count>limit)throw new IOException("El archivo supera 50 MB");out.write(buf,0,n);}}
-                if(count<12||size>=0&&size!=count)throw new IOException("Descarga incompleta");
+                long size=conn.getContentLengthLong();
+                try(InputStream in=conn.getInputStream()){ImportStorage.transfer(in,dest,size,stop,status::update,phase);}
+                if(dest.length()<12)throw new IOException("Descarga incompleta");
                 try(InputStream in=new FileInputStream(dest)){byte[] head=new byte[12];if(in.read(head)!=12||!Workshop.tag(head,4,"ftyp"))throw new IOException("La fuente no entregó un MP4/M4A compatible");}
                 return;
             }finally{conn.disconnect();}
@@ -87,10 +85,10 @@ final class AdvancedImport {
         try{
             e.setDataSource(file.getAbsolutePath());int vi=track(e,"video/avc");
             MediaFormat format=e.getTrackFormat(vi);int w=format.getInteger(MediaFormat.KEY_WIDTH),h=format.getInteger(MediaFormat.KEY_HEIGHT);
-            if(w<1||h<1||Math.min(w,h)>1080||Math.max(w,h)>1920)throw new IOException("Instagram: dimensiones fuera de límite ("+w+" × "+h+")");
+            if(w<1||h<1)throw new IOException("El video no tiene dimensiones válidas");
             for(int i=0;i<e.getTrackCount();i++){
                 MediaFormat mf=e.getTrackFormat(i);String mime=mf.getString(MediaFormat.KEY_MIME);
-                if(mime!=null&&mime.startsWith("audio/")&&!mime.equals("audio/mp4a-latm"))throw new IOException("Instagram: el audio no es AAC compatible");
+                if(mime!=null&&mime.startsWith("audio/")&&!mime.equals("audio/mp4a-latm"))throw new IOException("El audio no es AAC compatible");
                 if(mime!=null&&(mime.startsWith("audio/")||mime.startsWith("video/"))){
                     e.selectTrack(i);try{if((e.getSampleFlags()&MediaExtractor.SAMPLE_FLAG_ENCRYPTED)!=0)throw new IOException("Contenido protegido no compatible");}finally{e.unselectTrack(i);}
                 }
@@ -100,7 +98,7 @@ final class AdvancedImport {
         try{
             mm.setDataSource(file.getAbsolutePath());
             android.graphics.Bitmap frame=mm.getScaledFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,128,128);
-            if(frame==null)throw new IOException("Android no pudo decodificar el video de Instagram");
+            if(frame==null)throw new IOException("Android no pudo decodificar este video");
             frame.recycle();
         }finally{try{mm.release();}catch(Exception ignored){}}
     }

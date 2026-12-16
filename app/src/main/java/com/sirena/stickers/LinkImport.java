@@ -9,7 +9,6 @@ import java.util.*;
 import java.util.regex.*;
 
 final class LinkImport {
-    static final long MAX_FILE=50L*1024*1024;
     static final int MAX_HTML=1024*1024;
     record Candidate(String label,String url,boolean video){}
     record Result(File file,List<Candidate> candidates,String pageUrl){}
@@ -35,9 +34,13 @@ final class LinkImport {
     }
     static final String TEST_VIDEO="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
     static Result fetch(Context c,String raw,boolean allowPage,boolean videoOnly,String page)throws Exception{
+        return fetch(c,raw,allowPage,videoOnly,page,new java.util.concurrent.atomic.AtomicBoolean(false),s->{});
+    }
+    static Result fetch(Context c,String raw,boolean allowPage,boolean videoOnly,String page,java.util.concurrent.atomic.AtomicBoolean stop,java.util.function.Consumer<String> status)throws Exception{
         File[] cached=root(c).listFiles();if(cached!=null)for(File f:cached)if(System.currentTimeMillis()-f.lastModified()>24L*60*60*1000)f.delete();
         URL url=check(raw);
         for(int redirects=0;redirects<=5;redirects++){
+            if(stop.get())throw new IOException("Importación cancelada");
             HttpURLConnection conn=(HttpURLConnection)url.openConnection();
             conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(12000);conn.setReadTimeout(20000);conn.setRequestProperty("User-Agent","Y0Sticker/1.2 (Android media importer)");conn.setRequestProperty("Accept-Encoding","identity");String ref=referrer(page,url);if(ref!=null)conn.setRequestProperty("Referer",ref);conn.setRequestProperty("Accept",videoOnly?"video/mp4,text/html;q=0.9,*/*;q=0.1":"video/mp4,image/*,text/html;q=0.8,*/*;q=0.1");
             try{
@@ -48,7 +51,7 @@ final class LinkImport {
                     throw new IOException(reason+" (HTTP "+code+" · "+url.getHost()+").");
                 }
                 if(code==206){String range=conn.getHeaderField("Content-Range");if(range==null||!completeRange(range))throw new IOException("El servidor entregó solo una parte del video ("+url.getHost()+"). No se puede editar como archivo completo.");}
-                long length=conn.getContentLengthLong();if(length>MAX_FILE)throw new IOException("Archivo demasiado grande. Máximo 50 MB.");
+                long length=conn.getContentLengthLong();
                 String mime=conn.getContentType();if(mime==null)mime="";
                 try(BufferedInputStream in=new BufferedInputStream(conn.getInputStream())){
                     in.mark(128);byte[] head=new byte[32];int n=0,k;while(n<head.length&&(k=in.read(head,n,head.length-n))>0)n+=k;in.reset();
@@ -57,7 +60,7 @@ final class LinkImport {
                         if(videoOnly&&!ext.equals("mp4"))throw new IOException("El enlace devuelve una imagen o GIF, no un video MP4. Probá el enlace directo al video.");
                         String id=UUID.randomUUID().toString().replace("-","");File tmp=new File(root(c),id+".tmp"),dest=new File(root(c),id+"."+ext);
                         try{
-                            try(OutputStream out=new FileOutputStream(tmp)){byte[] buf=new byte[65536];long total=0;while((k=in.read(buf))!=-1){total+=k;if(total>MAX_FILE)throw new IOException("Archivo demasiado grande. Máximo 50 MB.");out.write(buf,0,k);}}
+                            ImportStorage.transfer(in,tmp,length,stop,status,"Descargando archivo");
                             if(length>0&&tmp.length()!=length)throw new IOException("Descarga incompleta: "+tmp.length()+" de "+length+" bytes");
                             if(ext.equals("mp4"))validateVideo(tmp);
                             if(!tmp.renameTo(dest))throw new IOException("No se pudo guardar el archivo temporal");return new Result(dest,Collections.emptyList(),null);

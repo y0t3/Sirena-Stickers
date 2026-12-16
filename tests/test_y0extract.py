@@ -10,7 +10,7 @@ def f(name, height=480, vcodec="avc1.64001f", acodec="mp4a.40.2", ext="mp4", **k
 class SelectionTests(unittest.TestCase):
     def test_prefers_compatible_combined(self):
         result=select({"duration":10,"formats":[f("480"),f("1080",1080),f("720",720),f("drm",720,has_drm=True)]})
-        self.assertEqual(result["video"],"https://example.com/720")
+        self.assertEqual(result["video"],"https://example.com/1080")
         self.assertTrue(result["has_audio"])
         self.assertEqual(result["audio"],"")
     def test_separate(self):
@@ -18,8 +18,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(result["audio"],"https://example.com/a")
     def test_instagram_portrait(self):
         result=select({"extractor_key":"Instagram","formats":[f("1080portrait",1920,width=1080),f("720portrait",1280,width=720)]})
-        self.assertEqual(result["video"],"https://example.com/720portrait")
-        self.assertTrue(result["verify_tracks"])
+        self.assertEqual(result["video"],"https://example.com/1080portrait")
     def test_instagram_unknown_codecs(self):
         result=select({"extractor_key":"Instagram","formats":[f("unknown",1280,vcodec=None,acodec=None,width=720)]})
         self.assertTrue(result["verify_tracks"])
@@ -27,7 +26,7 @@ class SelectionTests(unittest.TestCase):
         result=select({"extractor_key":"Instagram","formats":[f("nodim",None,vcodec=None,acodec=None)]})
         self.assertEqual(result["height"],0)
     def test_instagram_fallback_still_rejects_protection(self):
-        for fmt in [f("drm",1280,width=720,has_drm=True),f("manifest",1280,width=720,manifest_url="https://example.com/manifest"),f("hevc",1280,width=720,vcodec="hevc"),f("4k",3840,width=2160),f("bad_audio",1280,width=720,acodec="opus")]:
+        for fmt in [f("drm",1280,width=720,has_drm=True),f("manifest",1280,width=720,manifest_url="https://example.com/manifest"),f("hevc",1280,width=720,vcodec="hevc"),f("bad_audio",1280,width=720,acodec="opus")]:
             with self.assertRaises(ValueError):select({"extractor_key":"Instagram","formats":[fmt]})
         with self.assertRaises(ValueError):select({"extractor_key":"Instagram","has_drm":True,"formats":[f("v")]})
     def test_extractors_recognize_standard_urls(self):
@@ -37,7 +36,15 @@ class SelectionTests(unittest.TestCase):
             self.assertTrue(ydl.get_info_extractor("Instagram").suitable("https://www.instagram.com/reel/AbC123_/"))
             self.assertTrue(ydl.get_info_extractor("Instagram").suitable("https://www.instagram.com/p/AbC123_/"))
             self.assertTrue(ydl.get_info_extractor("Youtube").suitable("https://www.youtube.com/watch?v=abcdefghijk"))
+    def test_no_fixed_source_limits(self):
+        result=select({"duration":3600,"formats":[f("4k",2160,width=3840,filesize=4*1024**3)]})
+        self.assertEqual(result["video"],"https://example.com/4k")
+        self.assertEqual(result["duration"],3600)
+        self.assertTrue(result["verify_tracks"])
+        result=select({"extractor_key":"Instagram","duration":360,"formats":[f("portrait",3840,width=2160,vcodec=None,acodec=None,filesize=200*1024**2)]})
+        self.assertEqual(result["height"],3840)
+        self.assertTrue(result["verify_tracks"])
     def test_reject(self):
-        for info in [{"is_live":True},{"_type":"playlist"},{"availability":"private"},{"duration":181},{"formats":[f("encrypted",has_drm=True)]},{"formats":[f("big",filesize=51*1024*1024)]}]:
+        for info in [{"is_live":True},{"_type":"playlist"},{"availability":"private"},{"formats":[f("encrypted",has_drm=True)]}]:
             with self.assertRaises(ValueError):select(info)
 if __name__=="__main__":unittest.main()

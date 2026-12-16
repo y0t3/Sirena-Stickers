@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Imagen","Fotos y recortes",Brand.CYAN,v->workshopOptions("image/*"));tile(r,"▶","Video / GIF","Animación y sonido",Brand.PINK,v->pickVideo());content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"T","Solo texto","Frases animadas",Brand.YELLOW,v->startActivity(new Intent(this,TextEditorActivity.class)));tile(r2,"✦","Modo meme","Texto gracioso",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class).putExtra("meme",true)));content.addView(r2);space(content,14);
         fullButton("Editar un sticker existente",CARD,WHITE,v->workshopOptions("*/*"));fullButton("Mis videos base",CARD,WHITE,v->startActivity(new Intent(this,MotionLibraryActivity.class)));
-        space(content,10);TextView footer=text("Y0Sticker · by Guiy0t3 · v1.2.2",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        space(content,10);TextView footer=text("Y0Sticker · by Guiy0t3 · v1.3.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
     }
     void renderSingles(){
         List<SingleStore.Item> singles=SingleStore.list(this);heading("Mis stickers",singles.size()+" creaciones · Tu colección personal");
@@ -166,7 +166,7 @@ public class MainActivity extends Activity {
         box.addView(paste,new LinearLayout.LayoutParams(-1,dp(46)));
         RadioGroup types=new RadioGroup(this);types.setOrientation(LinearLayout.VERTICAL);final int allId=View.generateViewId(),videoId=View.generateViewId(),advancedId=View.generateViewId();String[] modes={"Capturador clásico (imágenes y videos)","Solo MP4 directo","Extractor de video · experimental"};int[] ids={allId,videoId,advancedId};for(int i=0;i<modes.length;i++){RadioButton option=new RadioButton(this);option.setId(ids[i]);option.setText(modes[i]);option.setTextColor(WHITE);types.addView(option);}types.check(AdvancedImport.supported(LinkImport.extract(initial))?advancedId:allId);box.addView(types);
         Button test=button("Usar MP4 de prueba",v->{link.setText(LinkImport.TEST_VIDEO);types.check(videoId);});box.addView(test,new LinearLayout.LayoutParams(-1,dp(46)));
-        box.addView(text("Usá enlaces públicos a archivos que tengas permiso de utilizar. El extractor admite videos individuales de hasta 3 minutos, máximo 50 MB. No utiliza cuentas ni contenido protegido.",13,MUTED,false));
+        box.addView(text("Usá enlaces públicos a archivos que tengas permiso de utilizar. Sin tope fijo de peso, duración ni resolución de video. Se utiliza el espacio libre del celular. No utiliza cuentas ni contenido protegido.",13,MUTED,false));
         new AlertDialog.Builder(this).setTitle("Importar desde Internet").setView(box).setNegativeButton("Cancelar",null).setPositiveButton("Obtener",(d,w)->{if(types.getCheckedRadioButtonId()==advancedId)confirmAdvanced(link.getText().toString());else importLink(link.getText().toString(),true,types.getCheckedRadioButtonId()==videoId);}).show();
     }
     void confirmAdvanced(String value){
@@ -192,16 +192,17 @@ public class MainActivity extends Activity {
     void importLink(String value,boolean allowPage,boolean videoOnly){importLink(value,allowPage,videoOnly,null);}
     void importLink(String value,boolean allowPage,boolean videoOnly,String page){
         if(busy)return;String link=LinkImport.extract(value);if(link.isEmpty()){message("Pegá un enlace HTTPS válido.");return;}
-        busy=true;render();ProgressDialog progress=new ProgressDialog(this);progress.setMessage(allowPage?"Buscando contenido…":"Descargando y verificando archivo…");progress.setCancelable(false);progress.show();
+        busy=true;render();java.util.concurrent.atomic.AtomicBoolean stop=new java.util.concurrent.atomic.AtomicBoolean(false);ProgressDialog progress=new ProgressDialog(this);progress.setMessage(allowPage?"Buscando contenido…":"Descargando y verificando archivo…");progress.setCancelable(false);progress.setButton(DialogInterface.BUTTON_NEGATIVE,"Cancelar",(d,w)->stop.set(true));progress.show();
         io.execute(()->{try{
-            LinkImport.Result r=LinkImport.fetch(this,link,allowPage,videoOnly,page);
-            runOnUiThread(()->{if(isDestroyed())return;progress.dismiss();busy=false;render();
+            LinkImport.Result r=LinkImport.fetch(this,link,allowPage,videoOnly,page,stop,t->runOnUiThread(()->{if(!isDestroyed()&&!stop.get())progress.setMessage(t);}));
+            runOnUiThread(()->{if(isDestroyed()){if(r.file()!=null)r.file().delete();return;}progress.dismiss();busy=false;render();
+                if(stop.get()){if(r.file()!=null)r.file().delete();message("Importación cancelada.");return;}
                 if(r.file()!=null){startActivity(new Intent(this,EditorActivity.class).putExtra("download_id",r.file().getName()));return;}
                 if(r.candidates().isEmpty()){message(videoOnly?"No encontramos un MP4 público en esta página. Puede contener solo una miniatura o un reproductor sin archivo directo. Probá el enlace directo al video.":"No encontramos un archivo público compatible. Probá copiar el enlace directo de la imagen, GIF o video.");return;}
                 String[] labels=new String[r.candidates().size()];for(int i=0;i<labels.length;i++){LinkImport.Candidate c=r.candidates().get(i);labels[i]=c.label()+"\n"+c.url();}
                 new AlertDialog.Builder(this).setTitle("Enlaces detectados (por verificar)").setItems(labels,(d,i)->importLink(r.candidates().get(i).url(),false,videoOnly||r.candidates().get(i).video(),r.pageUrl())).setNegativeButton("Cancelar",null).show();
             });
-        }catch(Exception ex){runOnUiThread(()->{if(isDestroyed())return;progress.dismiss();busy=false;render();String detail=ex.getMessage()==null?"No se pudo importar el enlace":ex.getMessage();new AlertDialog.Builder(this).setTitle("No se pudo importar").setMessage(detail).setNegativeButton("Cerrar",null).setNeutralButton("Copiar error",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Error de importación",detail));}).setPositiveButton("Probar otro enlace",(d,w)->linkDialog(page==null?link:page)).show();});}});
+        }catch(Exception ex){runOnUiThread(()->{if(isDestroyed())return;progress.dismiss();busy=false;render();if(stop.get()){message("Importación cancelada.");return;}String detail=ex.getMessage()==null?"No se pudo importar el enlace":ex.getMessage();new AlertDialog.Builder(this).setTitle("No se pudo importar").setMessage(detail).setNegativeButton("Cerrar",null).setNeutralButton("Copiar error",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Error de importación",detail));}).setPositiveButton("Probar otro enlace",(d,w)->linkDialog(page==null?link:page)).show();});}});
     }
     void workshopOptions(String type){
         if(busy)return;

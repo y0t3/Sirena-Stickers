@@ -10,8 +10,7 @@ def direct(f):
 
 def video(f):
     return (direct(f) and f.get("ext") == "mp4"
-            and (f.get("vcodec") or "").lower().startswith(("avc", "h264"))
-            and 0 < (f.get("height") or 0) <= 720)
+            and (f.get("vcodec") or "").lower().startswith(("avc", "h264")))
 
 def audio(f):
     return direct(f) and (f.get("acodec") or "").lower().startswith(("mp4a", "aac"))
@@ -28,7 +27,7 @@ def instagram_mp4(f):
     if ac not in ("", "unknown", "none") and not ac.startswith(("mp4a", "aac")):
         return False
     w, h = f.get("width") or 0, f.get("height") or 0
-    if w < 0 or h < 0 or max(w, h) > 1920 or (w and h and min(w,h) > 1080):
+    if w < 0 or h < 0:
         return False
     return True
 
@@ -48,8 +47,6 @@ def select(info):
     if info.get("has_drm") or info.get("availability") in ("private", "premium_only", "subscriber_only", "needs_auth"):
         raise ValueError("El contenido requiere acceso autorizado por la plataforma.")
     duration = info.get("duration")
-    if duration is not None and duration > 180:
-        raise ValueError("Elegí un video de hasta 3 minutos para crear stickers.")
     formats = info.get("formats") or [info]
     instagram = (info.get("extractor_key") or info.get("extractor") or "").lower() == "instagram"
     fallback = False
@@ -59,13 +56,13 @@ def select(info):
     def rank(f):
         return (f.get("height") or 0, f.get("tbr") or 0)
     # For Instagram, preserve the normal route when it finds a complete file.
-    # Otherwise consider progressive MP4s with missing metadata or portrait/1080p dimensions.
+    # Otherwise consider progressive MP4s with missing metadata, regardless of orientation or size.
     progressive = [f for f in formats if instagram and instagram_mp4(f)
                    and (f.get("acodec") or "").lower() != "none"]
     def portrait_rank(f):
         w, h = f.get("width") or 0, f.get("height") or 0
         short = min(w,h) if w and h else 0
-        return (bool(short and short <= 720), bool(short), short, f.get("tbr") or 0)
+        return (bool(short), short, max(w,h), f.get("tbr") or 0)
     if combined:
         v = max(combined, key=rank)
         a = None
@@ -80,11 +77,8 @@ def select(info):
             raise ValueError("El audio disponible no es AAC directo compatible.")
     else:
         raise ValueError("No hay MP4 directo compatible. Formatos detectados: " + describe_formats(formats))
-    limit = 50 * 1024 * 1024
-    if sum((f.get("filesize") or f.get("filesize_approx") or 0) for f in (v, a) if f) > limit:
-        raise ValueError("El archivo supera 50 MB.")
     return {"video": v["url"], "audio": a["url"] if a else "", "height": v.get("height") or 0,
-            "has_audio": bool(a or audio(v)), "duration": duration, "verify_tracks": fallback}
+            "has_audio": bool(a or audio(v)), "duration": duration, "verify_tracks": fallback or max(v.get("width") or 0,v.get("height") or 0)>1920}
 
 ALLOWED_EXTRACTORS = ["(?i)youtube", "(?i)instagram", "(?i)tiktok",
                       "(?i)facebook", "(?i)twitter", "(?i)reddit",
