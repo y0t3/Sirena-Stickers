@@ -183,7 +183,7 @@ final class Workshop {
             }else clip=video(c,uri,startMs,durationMs);
             if(edit.visual()!=null)normalized=VisualLayout.render(clip,green,edit.visual());else{clip=crop(clip,edit);normalized=normalize(clip,green);}release(clip);clip=null;
             if(normalized.size()==1&&edit.motion()!=0){List<Frame> old=normalized;normalized=animateStill(old.get(0).image(),edit.motion());for(Frame frame:old)frame.image().recycle();}
-            if(normalized.size()>1&&edit.speed()!=1){ArrayList<Frame> timed=new ArrayList<>();for(Frame frame:normalized)timed.add(new Frame(frame.image(),Math.max(8,Math.round(frame.ms()/edit.speed()))));normalized=timed;}
+            if(normalized.size()>1&&edit.speed()!=1){ArrayList<Frame> timed=new ArrayList<>();int elapsed=0;for(Frame frame:normalized){timed.add(new Frame(frame.image(),ClipTiming.scaledFrame(elapsed,frame.ms(),edit.speed())));elapsed+=frame.ms();}normalized=timed;}
             if(cues.isEmpty()){
                 if(mask!=null&&maskScope==0)Timeline.cover(normalized,mask);
                 if(text!=null&&!text.phrase().trim().isEmpty())StickerText.apply(normalized,text);
