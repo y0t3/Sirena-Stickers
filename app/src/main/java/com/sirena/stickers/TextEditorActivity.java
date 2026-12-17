@@ -75,7 +75,7 @@ public final class TextEditorActivity extends Activity {
         button(audioAdjust,"Guardar recorte en Mis audios",v->{if(!working)AudioActions.save(this,worker,audioUri,audioFrom(),voiceLength(),audioVolume.getProgress(),1f,Integer.MAX_VALUE,voice.settings(),audioStatus::setText);});
         updateAudioLabels();
         LinearLayout out=panel(root,"Resultado");
-        preview=new SquarePreview();preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setBackground(new Checker());out.addView(preview,new LinearLayout.LayoutParams(-1,dp(260)));
+        preview=new SquarePreview();preview.setBackground(new Checker());out.addView(preview,new LinearLayout.LayoutParams(-1,dp(260)));
         status=label("Generá la vista previa antes de guardar.",13,MUTED);out.addView(status);space(out,8);
         generate=button(out,"Generar vista previa",v->generate());listen=button(out,"Reproducir sticker con sonido",v->{if(resultSound!=null)player.bytes(resultSound,()->{if(drawable instanceof Animatable a){a.stop();a.start();}},audioStatus::setText);});listen.setEnabled(false);checkFinal=button(out,"Comprobar resultado final",v->exportPrepared(false));checkFinal.setEnabled(false);save=button(out,"Guardar sticker",v->save());save.setEnabled(false);
         Button back=button(root,"Volver",v->finish());back.setBackground(bg(Brand.INK));
@@ -227,14 +227,25 @@ public final class TextEditorActivity extends Activity {
     @Override protected void onPause(){super.onPause();visible=false;finishRecording(false);player.stop();if(drawable instanceof Animatable a)a.stop();}
     @Override protected void onResume(){super.onResume();visible=true;if(drawable instanceof Animatable a)a.start();}
     @Override protected void onDestroy(){finishRecording(false);if(recordedFile!=null)recordedFile.delete();prepared=null;if(waveform!=null)waveform.dispose();liveHandler.removeCallbacksAndMessages(null);if(preview!=null)preview.setImageDrawable(null);if(liveBitmap!=null){liveBitmap.recycle();liveBitmap=null;}player.stop();if(drawable instanceof Animatable a)a.stop();worker.shutdownNow();super.onDestroy();}
-    final class SquarePreview extends ImageView{
+    final class SquarePreview extends View{
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+        Drawable image;
         float lastX,lastY,lastSpan,oldX,oldY,oldZoom;
         boolean tracking,changed;
         SquarePreview(){super(TextEditorActivity.this);setContentDescription("Lienzo del sticker de 512 por 512; arrastrá y pellizcá para editar");setFocusable(true);setClickable(true);}
         @Override protected void onMeasure(int w,int h){int side=Math.min(MeasureSpec.getSize(w),dp(330));setMeasuredDimension(side,side);}
+        void setImageDrawable(Drawable next){
+            if(image==next)return;
+            if(image!=null){unscheduleDrawable(image);image.setCallback(null);}
+            image=next;
+            if(image!=null){image.setCallback(this);image.setBounds(0,0,getWidth(),getHeight());}
+            invalidate();
+        }
+        @Override protected boolean verifyDrawable(Drawable who){return who==image||super.verifyDrawable(who);}
+        @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){super.onSizeChanged(w,h,oldW,oldH);if(image!=null)image.setBounds(0,0,w,h);}
         @Override protected void onDraw(Canvas c){
-            if(hasPreview())super.onDraw(c);
+            super.onDraw(c);
+            if(hasPreview()&&image!=null)image.draw(c);
             else if(liveBitmap!=null&&liveBox!=null&&!liveBox.isEmpty()&&phrase!=null&&!phrase.getText().toString().trim().isEmpty()){
                 c.save();c.scale(getWidth()/512f,getHeight()/512f);paint.setStyle(Paint.Style.FILL);paint.setColor(Color.WHITE);c.drawBitmap(liveBitmap,liveBox,TextSticker.placement(options(),liveBox),paint);c.restore();
             }
