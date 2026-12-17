@@ -1,3 +1,9 @@
+## v2.11.0 — Texto unificado y lienzo libre
+- Videos, GIF y WebP animados: un único sistema de frases por momentos y subtítulos automáticos. Frase en todo el tramo usa los mismos controles de color, fuente y posición; una frase única de tramo completo se ajusta al cambiar el recorte o velocidad. Borradores con texto fijo anterior se convierten a esa frase; si ya tenían diálogos, se conserva el resultado anterior (prioridad de diálogos). Fotos fijas conservan su texto opcional.
+- Solo texto: lienzo cuadrado 512 × 512, arrastre y pellizco, restablecer al centro y tamaño inicial, posición/escala persistidas en borradores. Vista en directo y render utilizan el mismo encuadre y límites, con espacio para los efectos animados.
+- Contorno de contraste más grueso, relieve tridimensional diagonal más profundo y sombra realmente difuminada, con tres ajustes independientes. Los borradores previos usan valores medios reforzados.
+- Pruebas JVM de ubicación, ampliación, límites y relación de aspecto. Prueba táctil y valoración visual en Android real pendientes.
+
 ## v2.10.0 — Onda editable, grito y animación por momentos
 - Recorte interactivo sobre la onda de audio en ambos editores: inicio cian, final rosa, arrastre del intervalo completo y toque fuera para recolocar. Ventanas de hasta 24 s, exploración/acercamiento; cache de picos por ventana y no por gesto. Respeta límites de audio importado, velocidad y retraso, y permite recortar el audio original dentro del tramo del video. Guardado en borradores compatible con rangos anteriores. Barras de respaldo para fuentes sin duración conocida.
 - Efecto ¡Grito! con anticipación, golpe de escala inmediato, sacudidas alternadas y giro, manteniendo la figura dentro del lienzo. Disponible en Solo texto y animación de imagen.
