@@ -1,1 +1,23 @@
-<resources><style name="StickerLabBase" parent="android:style/Theme.Material.NoActionBar"><item name="android:fontFamily">sans-serif</item><item name="android:windowLightStatusBar">false</item><item name="android:statusBarColor">#171122</item><item name="android:navigationBarColor">#171122</item><item name="android:windowBackground">#171122</item><item name="android:colorAccent">#FFDF43</item><item name="android:windowLightNavigationBar">false</item></style><style name="AppTheme" parent="StickerLabBase"/></resources>
+<resources>
+    <style name="StickerLabBase" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#171122</item>
+        <item name="android:navigationBarColor">#171122</item>
+        <item name="android:windowBackground">#171122</item>
+        <item name="android:colorAccent">#22E4ED</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:alertDialogTheme">@style/Y0Dialog</item>
+    </style>
+    <style name="AppTheme" parent="StickerLabBase"/>
+    <style name="Y0Dialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorAccent">#22E4ED</item>
+        <item name="android:colorBackground">#171122</item>
+        <item name="android:windowBackground">#171122</item>
+        <item name="android:textColorPrimary">#FFF8FB</item>
+        <item name="android:textColorSecondary">#CFBFDC</item>
+        <item name="android:windowMinWidthMajor">72%</item>
+        <item name="android:windowMinWidthMinor">92%</item>
+    </style>
+</resources>

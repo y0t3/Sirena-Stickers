@@ -13,13 +13,13 @@ final class AudioActions {
     record Pick(Uri uri,String label,int start,int end){Pick(Uri uri,String label,int start){this(uri,label,start,0);}}
     interface Report{void show(String text);}
     static void internet(Activity a){
-        new AlertDialog.Builder(a).setTitle("Buscar audio en Internet").setItems(new String[]{"Navegador","Pegar enlace de audio o video"},(d,i)->{
+        new BrandDialog(a).setTitle("Buscar audio en Internet").setItems(new String[]{"Navegador","Pegar enlace de audio o video"},(d,i)->{
             if(i==0)a.startActivityForResult(new Intent(a,BrowserActivity.class).putExtra("audio_mode",true),INTERNET);
             else{
-                EditText url=new EditText(a);url.setSingleLine(true);url.setHint("https://…");url.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+                EditText url=new EditText(a);Brand.field(url);url.setSingleLine(true);url.setHint("https://…");url.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
                 ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);
                 if(cm!=null&&cm.hasPrimaryClip()){ClipData data=cm.getPrimaryClip();if(data!=null&&data.getItemCount()>0){CharSequence value=data.getItemAt(0).coerceToText(a);url.setText(LinkImport.extract(value==null?"":value.toString()));}}
-                new AlertDialog.Builder(a).setTitle("Enlace público").setView(url).setNegativeButton("Cancelar",null).setPositiveButton("Obtener",(x,w)->{
+                new BrandDialog(a).setTitle("Enlace público").setView(url).setNegativeButton("Cancelar",null).setPositiveButton("Obtener",(x,w)->{
                     String value=LinkImport.extract(url.getText().toString());if(!BrowserLinks.https(value)){Toast.makeText(a,"Pegá un enlace HTTPS válido",Toast.LENGTH_SHORT).show();return;}
                     a.startActivityForResult(new Intent(a,BrowserActivity.class).putExtra("audio_mode",true).putExtra("audio_paste",true).putExtra("browser_url",value),INTERNET);
                 }).show();
@@ -39,8 +39,8 @@ final class AudioActions {
     static int duration(Context c,Uri uri){MediaMetadataRetriever m=new MediaMetadataRetriever();try{m.setDataSource(c,uri);String d=m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);return d==null?0:(int)Math.min(Integer.MAX_VALUE,Long.parseLong(d));}catch(Exception ignored){return 0;}finally{try{m.release();}catch(Exception ignored){}}}
     static void save(Activity a,ExecutorService worker,Uri uri,int start,int length,int volume,Report report){
         if(uri==null){report.show("Elegí un audio primero.");return;}
-        EditText name=new EditText(a);name.setSingleLine(true);name.setHint("Ej.: Risa, aplauso, frase…");name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
-        new AlertDialog.Builder(a).setTitle("Guardar recorte en Mis audios").setView(name).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{
+        EditText name=new EditText(a);Brand.field(name);name.setSingleLine(true);name.setHint("Ej.: Risa, aplauso, frase…");name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
+        new BrandDialog(a).setTitle("Guardar recorte en Mis audios").setView(name).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{
             String title=name.getText().toString().trim();final String label=title.isEmpty()?"Audio":title;report.show("Guardando audio…");
             worker.execute(()->{String msg;try{byte[] clip=StickerSound.createEdited(a,uri,start,length,0,volume,1f,Integer.MAX_VALUE);AudioStore.save(a,label,clip);msg="Audio guardado en Mis audios.";}catch(Exception ex){msg=ex.getMessage();}final String answer=msg;a.runOnUiThread(()->{if(!a.isDestroyed())report.show(answer==null?"No se pudo guardar":answer);});});
         }).show();

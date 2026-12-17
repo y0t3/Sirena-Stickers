@@ -12,17 +12,17 @@ public final class AudioLibraryActivity extends Activity{
     @Override public void onCreate(Bundle state){super.onCreate(state);pick=getIntent().getBooleanExtra("pick",false);player=new AudioActions.Player(this);render();}
     void render(){
         ScrollView scroll=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(16),dp(16),dp(16),dp(16));scroll.addView(root);setContentView(Brand.fixed(this,scroll));
-        root.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));root.addView(text("Mis audios",27));
+        ToolSections.header(this,root,"Mis audios",this::finish);
         List<AudioStore.Item> items=AudioStore.list(this);root.addView(text(items.size()+" sonidos guardados",14));
         if(items.isEmpty())root.addView(text("Guardá un recorte desde cualquier editor para reutilizarlo acá.",15));
         for(AudioStore.Item item:items){
             LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(10),dp(8),dp(10),dp(8));card.setBackground(Brand.panel(this,Brand.CARD,12));card.addView(text(item.name(),18));
             LinearLayout row=new LinearLayout(this);button(row,"Escuchar",Brand.VIOLET,Brand.WHITE,()->player.play(AudioStore.file(this,item.id()),()->{},this::message));
             if(pick)button(row,"Usar",Brand.CYAN,Brand.INK,()->{setResult(RESULT_OK,new Intent().putExtra("library_id",item.id()).putExtra("library_name",item.name()));finish();});
-            button(row,"Borrar",Brand.CARD,Brand.WHITE,()->new AlertDialog.Builder(this).setTitle("¿Eliminar audio?").setMessage("Los stickers ya creados se conservan.").setNegativeButton("Cancelar",null).setPositiveButton("Eliminar",(d,w)->{player.stop();try{AudioStore.delete(this,item.id());render();}catch(Exception ex){message(ex.getMessage());}}).show());
+            button(row,"Borrar",Brand.CARD,Brand.WHITE,()->new BrandDialog(this).setTitle("¿Eliminar audio?").setMessage("Los stickers ya creados se conservan.").setNegativeButton("Cancelar",null).setPositiveButton("Eliminar",(d,w)->{player.stop();try{AudioStore.delete(this,item.id());render();}catch(Exception ex){message(ex.getMessage());}}).show());
             card.addView(row);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(8),0,0);root.addView(card,lp);
         }
-        LinearLayout back=new LinearLayout(this);button(back,"Volver",Brand.INK,Brand.WHITE,this::finish);root.addView(back);
+        
     }
     void message(String s){Toast.makeText(this,s==null?"Error de audio":s,Toast.LENGTH_SHORT).show();}
     @Override protected void onPause(){player.stop();super.onPause();}

@@ -4,10 +4,10 @@ import android.view.*;
 import android.widget.*;
 import java.util.LinkedHashMap;
 final class ToolSections {
-    final Context c;final LinearLayout strip,body;final LinkedHashMap<String,LinearLayout> panels=new LinkedHashMap<>();final LinkedHashMap<String,Button> buttons=new LinkedHashMap<>();
+    final Context c;final LinearLayout strip,body;final HorizontalScrollView tabScroll;final LinkedHashMap<String,LinearLayout> panels=new LinkedHashMap<>();final LinkedHashMap<String,Button> buttons=new LinkedHashMap<>();
     String current="";Runnable onChange=()->{};
     ToolSections(Context c,LinearLayout root){
-        this.c=c;HorizontalScrollView h=new HorizontalScrollView(c);h.setHorizontalScrollBarEnabled(false);
+        this.c=c;HorizontalScrollView h=new HorizontalScrollView(c);tabScroll=h;h.setHorizontalScrollBarEnabled(false);
         strip=new LinearLayout(c);strip.setGravity(Gravity.CENTER_VERTICAL);h.addView(strip,new HorizontalScrollView.LayoutParams(-2,-2));root.addView(h,new LinearLayout.LayoutParams(-1,-2));
         body=new LinearLayout(c);body.setOrientation(LinearLayout.VERTICAL);root.addView(body,new LinearLayout.LayoutParams(-1,-2));
     }
@@ -16,14 +16,18 @@ final class ToolSections {
         LinearLayout group=new LinearLayout(c);group.setOrientation(LinearLayout.VERTICAL);
         for(View v:views){detach(v);group.addView(v,new LinearLayout.LayoutParams(-1,-2));}
         group.setVisibility(View.GONE);body.addView(group);panels.put(name,group);
-        Button b=new Button(c);b.setText(name);Brand.action(b,Brand.CARD,Brand.WHITE);b.setTextSize(13);b.setOnClickListener(v->show(name));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,Brand.dp(c,44));lp.setMargins(Brand.dp(c,2),0,Brand.dp(c,2),Brand.dp(c,6));strip.addView(b,lp);buttons.put(name,b);
+        Button b=new Button(c);b.setText(name);styleTab(b,false);b.setOnClickListener(v->show(name));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,Brand.dp(c,58));lp.setMargins(Brand.dp(c,2),0,Brand.dp(c,2),Brand.dp(c,6));strip.addView(b,lp);buttons.put(name,b);
     }
     void show(String name){
         if(!panels.containsKey(name)||buttons.get(name).getVisibility()!=View.VISIBLE)return;
         if(!name.equals(current))onChange.run();
         current=name;
-        for(String key:panels.keySet()){boolean selected=key.equals(name);panels.get(key).setVisibility(selected?View.VISIBLE:View.GONE);Button b=buttons.get(key);Brand.action(b,selected?Brand.CYAN:Brand.CARD,selected?Brand.INK:Brand.WHITE);b.setTextSize(13);}
+        for(String key:panels.keySet()){boolean selected=key.equals(name);panels.get(key).setVisibility(selected?View.VISIBLE:View.GONE);Button b=buttons.get(key);styleTab(b,selected);}
+        Button active=buttons.get(name);strip.post(()->tabScroll.smoothScrollTo(Math.max(0,active.getLeft()-(tabScroll.getWidth()-active.getWidth())/2),0));
+    }
+    static void styleTab(Button b,boolean selected){
+        Brand.chip(b,selected);b.setTextSize(12);b.setCompoundDrawablePadding(Brand.dp(b.getContext(),2));b.setCompoundDrawablesWithIntrinsicBounds(null,Brand.glyph(b.getContext(),b.getText().toString(),selected?Brand.INK:Brand.CYAN,20),null,null);
     }
     void visible(String name,boolean visible){
         Button b=buttons.get(name);if(b==null)return;b.setVisibility(visible?View.VISIBLE:View.GONE);
@@ -37,7 +41,7 @@ final class ToolSections {
     static void footer(Context c,LinearLayout shell,Button preview,Button save){
         LinearLayout row=new LinearLayout(c);row.setPadding(Brand.dp(c,8),Brand.dp(c,5),Brand.dp(c,8),Brand.dp(c,6));row.setBackgroundColor(Brand.BG);
         for(Button b:new Button[]{preview,save}){detach(b);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,Brand.dp(c,48),1);lp.setMargins(Brand.dp(c,3),0,Brand.dp(c,3),0);row.addView(b,lp);}
-        Brand.action(save,Brand.CYAN,Brand.INK);shell.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        Brand.action(preview,Brand.VIOLET,Brand.WHITE);Brand.action(save,Brand.CYAN,Brand.INK);preview.setTextSize(14);save.setTextSize(14);shell.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
     static void header(Context c,LinearLayout root,String title,Runnable back){
         LinearLayout row=new LinearLayout(c);row.setGravity(Gravity.CENTER_VERTICAL);

@@ -31,17 +31,7 @@ final class FontCatalog {
     static Spinner selector(Context context,LinearLayout parent){
         init(context);
         TextView label=new TextView(context);label.setText("Tipo de letra");label.setTextColor(Brand.MUTED);label.setTextSize(14);parent.addView(label);
-        Spinner spinner=new Spinner(context,Spinner.MODE_DROPDOWN);
-        ArrayAdapter<String> adapter=new ArrayAdapter<String>(context,android.R.layout.simple_spinner_item,NAMES){
-            private View sample(View v,int position){
-                if(v instanceof TextView t){t.setTypeface(face(position));t.setTextColor(Brand.WHITE);t.setTextSize(17);t.setMinHeight(Brand.dp(context,46));t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);}
-                return v;
-            }
-            @Override public View getView(int position,View convertView,ViewGroup parent){return sample(super.getView(position,convertView,parent),position);}
-            @Override public View getDropDownView(int position,View convertView,ViewGroup parent){View v=sample(super.getDropDownView(position,convertView,parent),position);v.setBackgroundColor(Brand.CARD);return v;}
-        };
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);spinner.setPopupBackgroundDrawable(Brand.panel(context,Brand.CARD,10));
+        Spinner spinner=Brand.spinner(context,NAMES,null,FontCatalog::face);
         parent.addView(spinner,new LinearLayout.LayoutParams(-1,Brand.dp(context,52)));
         return spinner;
     }

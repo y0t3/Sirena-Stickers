@@ -21,21 +21,21 @@ public final class MotionLibraryActivity extends Activity {
     @Override protected void onResume(){super.onResume();if(!busy)render();}
     void render(){
         ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(android.graphics.Color.TRANSPARENT);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(22),dp(18),dp(22));scroll.addView(root);setContentView(Brand.fixed(this,scroll));
-        root.addView(text("✦ Mis videos base",28,Brand.PINK));root.addView(text("Guardá tus videos base una vez. Reutilizalos con cualquier frase, sin conexión.",15,Brand.MUTED));space(root,14);
+        ToolSections.header(this,root,"Mis videos base",this::finish);root.addView(text("Guardá tus videos base una vez. Reutilizalos con cualquier frase, sin conexión.",15,Brand.MUTED));space(root,14);
         button(root,busy?"Procesando…":"+ Guardar video base",v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,201);});
         for(MotionStore.Item item:MotionStore.list(this)){
             LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(12),dp(12),dp(12),dp(12));card.setBackground(bg(Brand.CARD));card.addView(text(item.name(),20,Brand.WHITE));space(card,8);
             button(card,"Usar movimiento",v->startActivity(new Intent(this,EditorActivity.class).putExtra("motion_id",item.id()).putExtra("name",item.name())));
             button(card,"Guardar copia del video",v->{exportId=item.id();startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("video/mp4").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,item.name().replaceAll("[^a-zA-Z0-9 _-]","_")+".mp4"),202);});
-            button(card,"Eliminar base",v->new AlertDialog.Builder(this).setTitle("Eliminar "+item.name()).setMessage("Solo se borra el video base. Los stickers creados se conservan.").setNegativeButton("Cancelar",null).setPositiveButton("Eliminar",(d,w)->{try{MotionStore.delete(this,item.id());render();}catch(Exception e){message(e.getMessage());}}).show());
+            button(card,"Eliminar base",v->new BrandDialog(this).setTitle("Eliminar "+item.name()).setMessage("Solo se borra el video base. Los stickers creados se conservan.").setNegativeButton("Cancelar",null).setPositiveButton("Eliminar",(d,w)->{try{MotionStore.delete(this,item.id());render();}catch(Exception e){message(e.getMessage());}}).show());
             root.addView(card);space(root,10);
         }
         if(MotionStore.list(this).isEmpty())root.addView(text("Todavía no hay movimientos. Agregá un video que quieras reutilizar.",14,Brand.MUTED));
-        button(root,"Volver",v->finish());
+
     }
-    void message(String s){new AlertDialog.Builder(this).setMessage(s==null?"No se pudo completar":s).setPositiveButton("Aceptar",null).show();}
+    void message(String s){new BrandDialog(this).setMessage(s==null?"No se pudo completar":s).setPositiveButton("Aceptar",null).show();}
     @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(res!=RESULT_OK||data==null||data.getData()==null||busy)return;Uri uri=data.getData();
-        if(req==201){EditText name=new EditText(this);name.setSingleLine(true);name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});name.setHint("Ej.: Aplausos");new AlertDialog.Builder(this).setTitle("Nombre del movimiento").setView(name).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{String n=name.getText().toString().trim();final String title=n.isEmpty()?"Video base":n;busy=true;render();worker.execute(()->{String msg;try{MotionStore.save(this,uri,title);msg="Base guardada. Ya podés reutilizarla.";}catch(Exception e){msg=e.getMessage();}finishJob(msg);});}).show();}
+        if(req==201){EditText name=new EditText(this);Brand.field(name);name.setSingleLine(true);name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});name.setHint("Ej.: Aplausos");new BrandDialog(this).setTitle("Nombre del movimiento").setView(name).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{String n=name.getText().toString().trim();final String title=n.isEmpty()?"Video base":n;busy=true;render();worker.execute(()->{String msg;try{MotionStore.save(this,uri,title);msg="Base guardada. Ya podés reutilizarla.";}catch(Exception e){msg=e.getMessage();}finishJob(msg);});}).show();}
         if(req==202&&exportId!=null){String id=exportId;exportId=null;busy=true;render();worker.execute(()->{String msg;try{MotionStore.export(this,id,uri);msg="Video guardado.";}catch(Exception e){msg=e.getMessage();}finishJob(msg);});}
     }
     void finishJob(String msg){runOnUiThread(()->{busy=false;if(!isDestroyed()){render();message(msg);}});}
