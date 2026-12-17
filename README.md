@@ -1,3 +1,10 @@
+## v2.8.0 — Seguimiento de rostros y preparación de capas
+- Modelo facial ML Kit incluido en APK: análisis local de fotogramas del tramo, selección visual del rostro de referencia (incluye múltiples rostros) y vínculo 2D de una capa independiente. Sigue posición, tamaño y rotación en el plano; tamaño y giro opcionales. El ajuste manual se interpreta relativo al rostro. No identifica personas ni realiza intercambio facial generativo.
+- Trayectoria en coordenadas temporales del material original, almacenada en borradores; cambios de texto, capa, zoom, posición, velocidad o encuadre no repiten la detección. Se pueden acortar tramos dentro del análisis; al extenderlos se pide reanalizar. Interpolación de pérdidas breves y ocultamiento si se pierde un rostro por más tiempo. Evita migrar entre IDs en clips con múltiples rostros.
+- Barra temporal en Capas aunque la capa sea fija, vista rápida y exportación comparten la transformación. Fijar la capa al quitar seguimiento.
+- Edición de imagen fija dentro de Capas: recortar por rectángulo, separar persona u objeto con el motor existente y ajustar a la transparencia. La copia editada se guarda en el borrador sin alterar el original.
+- Conserva las mejoras de rendimiento: reutilización de fotogramas cuando hay memoria y sin inferencia repetida durante la composición. Pruebas JVM de selección, pérdidas, cruces, interpolación, rotación y transformación. Validación visual con videos reales pendiente.
+
 ## v2.7.0 — Colecciones editables, voz y animaciones
 - Editar contenido permite seleccionar varios stickers para quitar del pack, sin modificar Mis stickers ni otros packs. IDs de archivo de los restantes y audios intactos; índice explícito compatible con packs antiguos, próximo identificador monotónico y revisión incrementada. El tray y el ID del pack no cambian. Se conserva al menos uno; WhatsApp puede exigir tres.
 - Solo texto: grabación de voz local de hasta nueve segundos, recorte, volumen, retraso, escucha y guardado en Mis audios. Animaciones de hasta 9,8 s, ajuste automático de duración si la voz grabada es más larga.

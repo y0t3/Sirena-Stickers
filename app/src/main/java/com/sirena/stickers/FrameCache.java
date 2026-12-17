@@ -10,6 +10,7 @@ final class FrameCache implements AutoCloseable {
     private Workshop.Clip clip;
     private boolean closed;
     // Access from a single render worker; close can run on the UI thread.
+    synchronized Workshop.Clip peek(Key wanted){return !closed&&wanted.equals(key)?clip:null;}
     synchronized Workshop.Clip get(Key wanted){
         if(closed)return null;
         if(wanted.equals(key))return clip;

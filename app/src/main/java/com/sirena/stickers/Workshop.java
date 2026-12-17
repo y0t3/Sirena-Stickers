@@ -218,6 +218,7 @@ final class Workshop {
     }
     static List<Frame> render(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit,List<Timeline.Cue> cues,Timeline.Mask mask,int maskScope,int maskCue,MotionCutout.Mode cutMode,java.util.function.BiConsumer<Integer,Integer> progress,List<LayerStack.Layer> layers,FrameCache cache,java.util.function.Consumer<String> stage)throws Exception{
         Clip clip=null;List<Frame> normalized=null;boolean borrowed=false,success=false;
+        if(LayerStack.trackingIssue(layers,startMs,durationMs))throw new IOException("El tramo cambió: volvé a analizar los rostros en Capas.");
         try{
             boolean canCache=cache!=null&&edit.visual()!=null&&(edit.visual().photo()==null||cutMode==MotionCutout.Mode.NONE);
             FrameCache.Key key=new FrameCache.Key(uri,startMs,durationMs,cutMode);
@@ -244,7 +245,7 @@ final class Workshop {
                 if(mask!=null&&maskScope==0)Timeline.cover(normalized,mask);
                 if(text!=null&&!text.phrase().trim().isEmpty())StickerText.apply(normalized,text);
             }else normalized=Timeline.apply(normalized,cues,mask,maskScope,maskCue);
-            normalized=LayerStack.compose(normalized,layers);
+            normalized=LayerStack.compose(normalized,layers,new LayerStack.TrackContext(edit.visual(),startMs,durationMs,edit.speed(),-1));
             success=true;return normalized;
         }finally{if(!borrowed)release(clip);if(!success&&normalized!=null)for(Frame f:normalized)f.image().recycle();}
     }
