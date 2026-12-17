@@ -23,6 +23,9 @@ final class VisualLayout {
         catch(Exception e){throw new java.io.IOException(e);}
     }
     static List<Workshop.Frame> render(Workshop.Clip clip,boolean green,Spec spec,MotionCutout cutout,java.util.function.BiConsumer<Integer,Integer> progress)throws Exception{
+        return render(clip,green,spec,cutout,progress,false);
+    }
+    static List<Workshop.Frame> render(Workshop.Clip clip,boolean green,Spec spec,MotionCutout cutout,java.util.function.BiConsumer<Integer,Integer> progress,boolean allowEmpty)throws Exception{
         ArrayList<Workshop.Frame> out=new ArrayList<>();boolean visible=false;int total=clip.frames().size(),done=0;
         try{for(Workshop.Frame frame:clip.frames()){
             Bitmap src=spec.photo()!=null?spec.photo():frame.image(),fg=src,k=src,b=null;
@@ -40,7 +43,7 @@ final class VisualLayout {
             }
             done++;
             if(progress!=null)progress.accept(done,total);
-        }if(!visible)throw new java.io.IOException(cutout!=null?"No quedó una figura visible. Probá otro modo o un tramo mejor iluminado.":"No quedó imagen dentro del recuadro. Ajustá posición o zoom.");return out;
+        }if(!visible&&!allowEmpty)throw new java.io.IOException(cutout!=null?"No quedó una figura visible. Probá otro modo o un tramo mejor iluminado.":"No quedó imagen dentro del recuadro. Ajustá posición o zoom.");return out;
         }catch(Exception e){for(Workshop.Frame frame:out)frame.image().recycle();throw e;}
     }
     static float defaultY(int pos){return pos==0?.14f:pos==1?.5f:.84f;}

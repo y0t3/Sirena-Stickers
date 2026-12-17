@@ -111,6 +111,14 @@ final class PackStore {
         PackAppendFiles.commit(folder,next,image,audio,j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         notifyChange(c,id);return new Pack(id,old.name(),old.animated(),next,version);
     }
+    static synchronized Pack rename(Context c,String id,String requested)throws Exception{
+        String name=LocalNames.validate(requested);Pack old=find(c,id);if(old.name().equals(name))return old;
+        File metadata=new File(dir(c,id),"pack.json");
+        JSONObject j=new JSONObject(new String(java.nio.file.Files.readAllBytes(metadata.toPath()),java.nio.charset.StandardCharsets.UTF_8));
+        long version=Math.addExact(old.version(),1);j.put("name",name).put("image_data_version",version);
+        LocalNames.replace(metadata,j.toString());notifyChange(c,id);
+        return new Pack(id,name,old.animated(),old.count(),version);
+    }
     static void notifyChange(Context c,String id){
         for(String path:new String[]{"metadata","metadata/"+id,"stickers/"+id})
             c.getContentResolver().notifyChange(Uri.parse("content://"+AUTH+"/"+path),null);
@@ -151,3 +159,4 @@ final class PackStore {
     }
     static boolean isZip(InputStream in,Uri u,Context c)throws IOException{byte[] b=new byte[4];int n=in.read(b);return n==4&&b[0]=='P'&&b[1]=='K'&&b[2]==3&&b[3]==4;}
 }
+

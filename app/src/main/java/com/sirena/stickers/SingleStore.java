@@ -32,6 +32,11 @@ final class SingleStore {
         }catch(Exception ignored){}
         return result;
     }
+    static synchronized void rename(Context c,String id,String requested)throws IOException{
+        String name=LocalNames.validate(requested);
+        if(!file(c,id).isFile())throw new IOException("El sticker ya no existe");
+        LocalNames.replace(nameFile(c,id),name);
+    }
     static void delete(Context c,String id)throws IOException{File f=file(c,id);if(f.exists()&&!f.delete())throw new IOException("No se pudo eliminar");nameFile(c,id).delete();soundFile(c,id).delete();}
     static void export(Context c,String id,Uri uri)throws IOException{
         try(OutputStream out=c.getContentResolver().openOutputStream(uri,"w")){if(out==null)throw new IOException("No se pudo guardar el archivo");out.write(bytes(c,id));}
@@ -45,3 +50,4 @@ final class SingleStore {
         return PackStore.append(c,p.id(),bytes(c,item.id()),sound(c,item.id()));
     }
 }
+

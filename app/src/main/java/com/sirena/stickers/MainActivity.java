@@ -104,7 +104,14 @@ public class MainActivity extends Activity {
         content.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(content,14);heading("¿Qué hacemos hoy?","Tu laboratorio de memes.");
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Desde galería","Fotos, videos, GIF y stickers",Brand.CYAN,v->workshopOptions("*/*"));tile(r,"↗","Desde Internet","Navegador y enlaces",Brand.PINK,v->linkDialog(""));content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"📷","Cámara","Foto o video",Brand.YELLOW,v->chooseCamera());tile(r2,"T","Solo texto","Frases y memes",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class)));content.addView(r2);space(content,14);
-        fullButton("Borradores",CARD,WHITE,v->{page=3;render();});TextView footer=text("Y0sTick3r · by Guiy0t3 · v2.5.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        fullButton("Composición libre · Capas",Brand.VIOLET,WHITE,v->blankComposition());fullButton("Borradores",CARD,WHITE,v->{page=3;render();});TextView footer=text("Y0sTick3r · by Guiy0t3 · v2.6.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+    }
+    void blankComposition(){
+        if(busy)return;
+        try{File file=File.createTempFile("canvas-",".png",getCacheDir());android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(512,512,android.graphics.Bitmap.Config.ARGB_8888);
+            try(java.io.FileOutputStream out=new java.io.FileOutputStream(file)){if(!b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException("No se pudo preparar el lienzo");}finally{b.recycle();}
+            startActivity(new Intent(this,EditorActivity.class).putExtra("blank_file",file.getName()).putExtra("blank_canvas",true));
+        }catch(Exception e){message("No se pudo crear el lienzo.");}
     }
     void renderSingles(){
         List<SingleStore.Item> singles=SingleStore.list(this);heading("Mis stickers",singles.size()+" creaciones");
@@ -224,13 +231,13 @@ public class MainActivity extends Activity {
         content.addView(card);space(content,12);
     }
     void advancedPack(PackStore.Pack p,int sounds){
-        ArrayList<String> labels=new ArrayList<>();ArrayList<Runnable> actions=new ArrayList<>();labels.add("Crear copia XL");actions.add(()->optimizePack(p));
+        ArrayList<String> labels=new ArrayList<>();ArrayList<Runnable> actions=new ArrayList<>();
         if(sounds>0){labels.add("Crear copia sin sonido");actions.add(()->silentCopy(p));labels.add("Diagnóstico de audio");actions.add(()->soundTests(p));}
         new BrandDialog(this).setTitle("Opciones avanzadas").setItems(labels.toArray(new String[0]),(d,i)->actions.get(i).run()).setNegativeButton("Cerrar",null).show();
     }
     void packMenu(PackStore.Pack p,int sounds){
         ArrayList<String> labels=new ArrayList<>();ArrayList<Runnable> actions=new ArrayList<>();
-        labels.add("Guardar respaldo ZIP");actions.add(()->exportPack(p));labels.add("Opciones avanzadas");actions.add(()->advancedPack(p,sounds));
+        labels.add("Cambiar nombre");actions.add(()->renamePack(p));labels.add("Guardar respaldo ZIP");actions.add(()->exportPack(p));if(sounds>0){labels.add("Opciones avanzadas");actions.add(()->advancedPack(p,sounds));}
         labels.add("Eliminar pack");actions.add(()->checkDelete(p));new BrandDialog(this).setTitle(p.name()).setItems(labels.toArray(new String[0]),(d,i)->actions.get(i).run()).setNegativeButton("Cerrar",null).show();
     }
     String statusText(PackStore.Pack p){
@@ -264,10 +271,19 @@ public class MainActivity extends Activity {
     }
     void deleteLocal(PackStore.Pack p){if(busy)return;busy=true;render();io.execute(()->{String msg;try{PackStore.deletePack(this,p.id());msg="Colección eliminada de Y0sTick3r.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}
     void exportPack(PackStore.Pack p){exportId=p.id();Intent in=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,p.name().replaceAll("[^a-zA-Z0-9 _-]","_")+".zip");startActivityForResult(in,103);}
-    void finishTask(String msg){runOnUiThread(()->{busy=false;if(isDestroyed())return;if(msg!=null&&(msg.startsWith("Pack listo")||msg.startsWith("Pack actualizado")||msg.startsWith("Copia de prueba")||msg.startsWith("Copia sin sonido")||msg.startsWith("Copia XL")))page=2;render();message(msg==null?"No se pudo completar la operación":msg);});}
-    void optimizePack(PackStore.Pack p){
-        if(busy)return;new BrandDialog(this).setTitle("Crear copia XL").setMessage("Aprovecha el espacio de todos los cuadros sin cortar el movimiento. Conserva el pack original. Puede bajar algo la calidad para respetar el límite de WhatsApp.").setNegativeButton("Cancelar",null).setPositiveButton("Crear",(d,w)->{busy=true;render();io.execute(()->{String msg;try{Workshop.optimize(this,p);msg="Copia XL lista. El original no se modificó.";}catch(Exception e){msg=e.getMessage();}finishTask(msg);});}).show();
+    void finishTask(String msg){runOnUiThread(()->{busy=false;if(isDestroyed())return;if(msg!=null&&(msg.startsWith("Pack listo")||msg.startsWith("Pack actualizado")||msg.startsWith("Copia de prueba")||msg.startsWith("Copia sin sonido")))page=2;render();message(msg==null?"No se pudo completar la operación":msg);});}
+    interface NameChange{void apply(String value)throws Exception;}
+    void renameDialog(String title,String original,NameChange change,String success){
+        if(busy)return;EditText field=new EditText(this);Brand.field(field);field.setSingleLine(true);field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});field.setText(original);field.selectAll();
+        AlertDialog dialog=new BrandDialog(this).setTitle(title).setView(field).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",null).show();
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
+            String value;try{value=LocalNames.validate(field.getText().toString());}catch(Exception ex){field.setError(ex.getMessage());return;}
+            dialog.dismiss();busy=true;render();io.execute(()->{String msg;try{change.apply(value);msg=success;}catch(Exception e){msg=e.getMessage();}finishTask(msg);});
+        });
+        field.requestFocus();if(dialog.getWindow()!=null)dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     }
+    void renamePack(PackStore.Pack pack){renameDialog("Cambiar nombre del pack",pack.name(),n->PackStore.rename(this,pack.id(),n),"Pack renombrado. Si ya lo agregaste a WhatsApp, tocá Actualizar para intentar aplicar el nuevo nombre.");}
+    void renameSingle(SingleStore.Item item){renameDialog("Cambiar nombre del sticker",item.name(),n->SingleStore.rename(this,item.id(),n),"Sticker renombrado.");}
     void addSingle(SingleStore.Item item){
         if(busy)return;
         for(PackStore.Pack p:PackStore.list(this))if(p.id().equals(item.id())){add(p);return;}
@@ -279,15 +295,16 @@ public class MainActivity extends Activity {
     }
     void editSingle(SingleStore.Item item){startActivity(new Intent(this,EditorActivity.class).putExtra("single_id",item.id()).putExtra("name",item.name()+" variante"));}
     void singleMenu(SingleStore.Item item){
-        new BrandDialog(this).setTitle(item.name()).setItems(new String[]{"Ver sticker","Editar copia","Añadir a WhatsApp","Sumar a un pack","Guardar WebP (solo imagen)",StickerGallery.favorite(this,item.id())?"Quitar de favoritos":"Agregar a favoritos","Eliminar"},(d,i)->{
+        new BrandDialog(this).setTitle(item.name()).setItems(new String[]{"Ver sticker","Cambiar nombre","Editar copia","Añadir a WhatsApp","Sumar a un pack","Guardar WebP (solo imagen)",StickerGallery.favorite(this,item.id())?"Quitar de favoritos":"Agregar a favoritos","Eliminar"},(d,i)->{
             switch(i){
                 case 0:showSticker(item);break;
-                case 1:editSingle(item);break;
-                case 2:addSingle(item);break;
-                case 3:choosePack(item);break;
-                case 4:singleExportId=item.id();Intent in=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/webp").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,item.name().replaceAll("[^a-zA-Z0-9 _-]","_")+".webp");startActivityForResult(in,105);break;
-                case 5:StickerGallery.toggle(this,item.id());render();break;
-                case 6:new BrandDialog(this).setTitle("Eliminar sticker").setMessage("Se borrará solo esta creación individual.").setNegativeButton("Cancelar",null).setPositiveButton("Eliminar",(x,w)->{busy=true;render();io.execute(()->{String msg;try{SingleStore.delete(this,item.id());StickerGallery.remove(this,item.id());msg="Sticker eliminado.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}).show();break;
+                case 1:renameSingle(item);break;
+                case 2:editSingle(item);break;
+                case 3:addSingle(item);break;
+                case 4:choosePack(item);break;
+                case 5:singleExportId=item.id();Intent in=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/webp").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,item.name().replaceAll("[^a-zA-Z0-9 _-]","_")+".webp");startActivityForResult(in,105);break;
+                case 6:StickerGallery.toggle(this,item.id());render();break;
+                case 7:new BrandDialog(this).setTitle("Eliminar sticker").setMessage("Se borrará solo esta creación individual.").setNegativeButton("Cancelar",null).setPositiveButton("Eliminar",(x,w)->{busy=true;render();io.execute(()->{String msg;try{SingleStore.delete(this,item.id());StickerGallery.remove(this,item.id());msg="Sticker eliminado.";}catch(Exception ex){msg=ex.getMessage();}finishTask(msg);});}).show();break;
             }
         }).setNegativeButton("Cerrar",null).show();
     }

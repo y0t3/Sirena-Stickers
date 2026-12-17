@@ -1,3 +1,10 @@
+## v2.6.0 — Composición multicapa (17/12/2026)
+- Se reemplazaron las pestañas del editor por tarjetas sin iconos compuestos y de altura adaptable, con padding superior/inferior independiente.
+- Packs y stickers: cambio de nombre desde el menú de tres puntos. Se conserva ID, archivos de imagen/audio y favoritos; se notifica el cambio de metadata de packs a WhatsApp. Se retiró Crear copia XL de las opciones.
+- Composición libre desde Crear, o pestaña Capas dentro del editor de medios. Cinco capas adicionales (máximo tres visuales) sobre el original: imágenes/GIF/WebP/videos de galería, stickers guardados y texto editable con estilos/fuentes. Ajustes individuales de posición, tamaño, rotación, opacidad, orden y visibilidad.
+- Animaciones de capas: primeros diez segundos del archivo, repetición dentro del tramo principal; una base estática adopta la duración de la capa animada más larga. El audio sigue siendo el de la sección Sonido. El recorte inteligente del editor original se mantiene; se puede convertir primero el video recortado en sticker transparente y usarlo como capa.
+- Los borradores incluyen archivos y propiedades de capas; los anteriores siguen siendo compatibles. Capas adicionales de video se decodifican a resolución acotada para limitar memoria. Se conserva el formato final WhatsApp de 512 × 512 y 10 s máximo.
+
 ## v2.5.0 — Biblioteca visual y borradores (16/12/2026)
 - Editor: se conservan los márgenes entre tarjetas al moverlas a secciones, con separación del lienzo, campos y barra inferior.
 - Mis stickers: grilla de miniaturas estáticas con reproducción bajo demanda, búsqueda por nombre (sin distinguir acentos), favoritos persistentes y filtros animados, estáticos y con audio. Carga de 24 en 24.

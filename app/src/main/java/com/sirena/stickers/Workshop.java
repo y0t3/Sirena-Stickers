@@ -173,6 +173,9 @@ final class Workshop {
         return convert(c,uri,startMs,durationMs,green,text,edit,cues,mask,maskScope,maskCue,MotionCutout.Mode.NONE,null);
     }
     static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit,List<Timeline.Cue> cues,Timeline.Mask mask,int maskScope,int maskCue,MotionCutout.Mode cutMode,java.util.function.BiConsumer<Integer,Integer> progress)throws Exception{
+        return convert(c,uri,startMs,durationMs,green,text,edit,cues,mask,maskScope,maskCue,cutMode,progress,Collections.emptyList());
+    }
+    static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit,List<Timeline.Cue> cues,Timeline.Mask mask,int maskScope,int maskCue,MotionCutout.Mode cutMode,java.util.function.BiConsumer<Integer,Integer> progress,List<LayerStack.Layer> layers)throws Exception{
         String mime=mime(c,uri);byte[] head;
         try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("No se pudo abrir el archivo");head=new byte[12];int len=0,n;while(len<head.length&&(n=in.read(head,len,head.length-len))>0)len+=n;}
         Clip clip=null;List<Frame> normalized=null;
@@ -186,7 +189,7 @@ final class Workshop {
             }else clip=video(c,uri,startMs,durationMs);
             if(edit.visual()!=null){
                 try(MotionCutout cutout=cutMode==MotionCutout.Mode.NONE?null:new MotionCutout(cutMode)){
-                    normalized=VisualLayout.render(clip,green,edit.visual(),cutout,progress);
+                    normalized=VisualLayout.render(clip,green,edit.visual(),cutout,progress,LayerStack.anyVisible(layers));
                 }
             }else{clip=crop(clip,edit);normalized=normalize(clip,green);}release(clip);clip=null;
             if(normalized.size()==1&&edit.motion()!=0){List<Frame> old=normalized;normalized=animateStill(old.get(0).image(),edit.motion());for(Frame frame:old)frame.image().recycle();}
@@ -195,6 +198,7 @@ final class Workshop {
                 if(mask!=null&&maskScope==0)Timeline.cover(normalized,mask);
                 if(text!=null&&!text.phrase().trim().isEmpty())StickerText.apply(normalized,text);
             }else normalized=Timeline.apply(normalized,cues,mask,maskScope,maskCue);
+            normalized=LayerStack.compose(normalized,layers);
             return encodeAdaptive(normalized,cues);
         }finally{release(clip);if(normalized!=null)for(Frame f:normalized)f.image().recycle();}
     }

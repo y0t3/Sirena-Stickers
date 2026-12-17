@@ -11,6 +11,7 @@ final class BrandGlyph extends Drawable {
     static String kind(String value){
         String s=Normalizer.normalize(value.toLowerCase(Locale.ROOT),Normalizer.Form.NFD).replaceAll("\\p{M}","");
         if(s.equals("siguiente"))return "arrow";
+        if(s.contains("capas")||s.contains("composicion"))return "layers";
         if(s.contains("crear")&&!s.contains("copia"))return "plus";
         if(s.equals("mis stickers"))return "image";
         if(s.contains("eliminar")||s.contains("borrar")||s.equals("quitar rectangulo"))return "trash";
@@ -51,6 +52,7 @@ final class BrandGlyph extends Drawable {
             case "mute":path(c,3,9,7,9,12,5,12,19,7,15,3,15,3,9);line(c,16,9,21,15);line(c,21,9,16,15);break;
             case "sound":path(c,8,17,8,5,20,3,20,15);c.drawOval(3,15,8,20,p);c.drawOval(15,13,20,18,p);line(c,8,8,20,6);break;
             case "folder":path(c,3,20,3,5,10,5,12,8,21,8,21,20,3,20);break;
+            case "layers":path(c,12,3,22,8.5f,12,14,2,8.5f,12,3);path(c,2,12.5f,12,18,22,12.5f);path(c,2,16.5f,12,22,22,16.5f);break;
             case "save":rect(c,4,3,20,21,2);rect(c,8,3,16,9,0);rect(c,8,14,16,21,1);break;
             case "play":path(c,8,4,20,12,8,20,8,4);break;
             case "trash":line(c,4,6,20,6);path(c,7,6,8,21,16,21,17,6);path(c,9,6,9,3,15,3,15,6);line(c,10,10,10,17);line(c,14,10,14,17);break;

@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.util.AtomicFile;
 import org.json.JSONObject;
+import org.json.JSONArray;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -33,6 +34,10 @@ final class DraftStore {
         if(!name.matches("(source|audio|cut)-[a-f0-9]{32}\\.[a-z0-9]{1,8}"))throw new IOException("Archivo de borrador inválido");
         File f=new File(dir(c,d.id()),name);if(!f.isFile())throw new IOException("Falta un archivo del borrador");return f;
     }
+    static File layerAsset(Context c,Draft d,String name)throws IOException{
+        if(!name.matches("layer-[a-f0-9]{32}\\.[a-z0-9]{1,8}"))throw new IOException("Archivo de capa inválido");
+        File f=new File(dir(c,d.id()),name);if(!f.isFile())throw new IOException("Falta un archivo de capa");return f;
+    }
     static Uri uri(Context c,Draft d,String key)throws IOException{File f=asset(c,d,key);return f==null?null:Uri.fromFile(f);}
     static Bitmap cutout(Context c,Draft d)throws IOException{File f=asset(c,d,"cutout");if(f==null)return null;Bitmap b=BitmapFactory.decodeFile(f.getPath());if(b==null)throw new IOException("No se pudo recuperar el recorte");return b;}
     static String extension(Context c,Uri uri,boolean video,boolean audio){
@@ -51,7 +56,10 @@ final class DraftStore {
             if(in==null)throw new IOException("No se pudo abrir el archivo original");byte[] b=new byte[65536];long total=0;int n;while((n=in.read(b))!=-1){total+=n;if(total>MAX_MEDIA)throw new IOException("El archivo supera 512 MB para un borrador local.");dst.write(b,0,n);}if(total==0)throw new IOException("Archivo vacío");dst.getFD().sync();
         }return out.getName();
     }
-    static synchronized Draft save(Context c,String id,JSONObject state,Uri source,boolean video,Uri audio,Bitmap cut)throws Exception{
+    static Draft save(Context c,String id,JSONObject state,Uri source,boolean video,Uri audio,Bitmap cut)throws Exception{
+        return save(c,id,state,source,video,audio,cut,Collections.emptyList());
+    }
+    static synchronized Draft save(Context c,String id,JSONObject state,Uri source,boolean video,Uri audio,Bitmap cut,List<LayerStack.Layer> layers)throws Exception{
         if(id==null)id=newId();File folder=dir(c,id);if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException("No se pudo crear el borrador");
         ArrayList<File> staged=new ArrayList<>();boolean committed=false;
         try{
@@ -59,13 +67,16 @@ final class DraftStore {
             state.put("audio",copy(c,folder,audio,"audio",false,true,staged));String png="";
             if(cut!=null){File f=new File(folder,"cut-"+newId()+".png");staged.add(f);try(FileOutputStream out=new FileOutputStream(f)){if(!cut.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("No se pudo guardar el recorte");out.getFD().sync();}png=f.getName();}
             state.put("cutout",png);
+            JSONArray layerData=new JSONArray();Set<String> layerFiles=new HashSet<>();
+            for(LayerStack.Layer l:layers){JSONObject j=l.json();String asset=copy(c,folder,l.uri,"layer",l.video,false,staged);j.put("asset",asset);layerData.put(j);if(!asset.isEmpty())layerFiles.add(asset);}
+            state.put("layers",layerData);
             AtomicFile atomic=stateFile(folder);FileOutputStream out=atomic.startWrite();
             try{out.write(state.toString().getBytes(StandardCharsets.UTF_8));atomic.finishWrite(out);}catch(Exception e){atomic.failWrite(out);throw e;}
             committed=true;
             Draft verified=get(c,id);if(!verified.state().toString().equals(state.toString()))throw new IOException("No se pudo verificar la escritura del borrador");
             // Old assets are obsolete only after new state is safely readable.
-            Set<String> used=new HashSet<>(Arrays.asList(state.optString("source"),state.optString("audio"),state.optString("cutout")));
-            File[] files=folder.listFiles();if(files!=null)for(File f:files)if(f.getName().matches("(source|audio|cut)-[a-f0-9]{32}\\.[a-z0-9]{1,8}")&&!used.contains(f.getName()))f.delete();
+            Set<String> used=new HashSet<>(Arrays.asList(state.optString("source"),state.optString("audio"),state.optString("cutout")));used.addAll(layerFiles);
+            File[] files=folder.listFiles();if(files!=null)for(File f:files)if(f.getName().matches("(source|audio|cut|layer)-[a-f0-9]{32}\\.[a-z0-9]{1,8}")&&!used.contains(f.getName()))f.delete();
             return verified;
         }finally{if(!committed){for(File f:staged)f.delete();if(!new File(folder,"state.json").exists())folder.delete();}}
     }
