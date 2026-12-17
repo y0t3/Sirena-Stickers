@@ -217,7 +217,7 @@ public final class TextEditorActivity extends Activity {
                 runOnUiThread(()->{if(isDestroyed())return;working=false;generate.setEnabled(true);if(revision!=rev){status.setText("Los ajustes cambiaron. Volvé a generar.");return;}
                     if(drawable instanceof Animatable a)a.stop();drawable=d;result=bytes;prepared=null;preview.setImageDrawable(d);
                     if(visible)d.start();
-                    status.setText("Resultado final · "+(bytes.length/1024)+" KB · "+elapsed+" · 512 × 512"+(encoded.detail()<Workshop.SIZE?" · Detalle optimizado, movimiento intacto":"")+(audio!=null?" · Con sonido":""));save.setEnabled(true);
+                    status.setText("Resultado final · "+(bytes.length/1024)+" KB · "+elapsed+" · 512 × 512"+(encoded.detail()<Workshop.SIZE?" · Detalle optimizado, movimiento intacto":"")+(d.displayDetail()<Workshop.SIZE?" · Vista reducida por memoria":"")+(audio!=null?" · Con sonido":""));save.setEnabled(true);
                 });
             }
         }catch(Exception|OutOfMemoryError e){failed(rev,e);}});

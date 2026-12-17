@@ -15,7 +15,6 @@ import android.text.*;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
-import java.nio.ByteBuffer;
 import org.json.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -29,7 +28,7 @@ public final class EditorActivity extends Activity {
     SeekBar start,span,size,zoom,cropX,cropY; TextView startLabel,spanLabel,sizeLabel,status,sourceLabel; EditText name,phrase;
     CheckBox green; Spinner style,font,position,framing,imageMotion;int speedIndex=1;Button[] speedChips;Button imageMode,textMode;AudioWaveform waveform;VoiceControls voice; LinearLayout trim,stillControls,movingControls,dialoguePanel,fixedTextPanel; Button fullPhrase;int previousTextDuration; ToolSections tools;
     boolean isVideo=false,ready=false,changing=false,working=false; int total=0,revision=0,rangeStart=0; RangeTimeline rangeTimeline; LinearLayout fineControls;
-    final FrameCache renderCache=new FrameCache(); List<Workshop.Frame> prepared; List<Timeline.Cue> preparedCues=Collections.emptyList(); Button checkFinal;
+    final FrameCache renderCache=new FrameCache(); List<Workshop.Frame> prepared; Button checkFinal;
     byte[] result,resultSound; Drawable sourceDrawable,resultDrawable; Spinner soundMode; Button listenSound; TextView soundLabel; Uri audioUri; AudioActions.Player clipPlayer; android.media.MediaPlayer soundPlayer; File soundPreview;
     final ArrayList<Timeline.Cue> cues=new ArrayList<>();Timeline.Mask mask;LinearLayout cueList;TextView captionInfo;java.util.concurrent.atomic.AtomicBoolean captionStop;SeekBar cursor;TextView cursorLabel,activeLabel,maskLabel;Spinner coverStyle,coverScope;Button chooseMaskCue,rectangleButton,removeRectangle;LinearLayout rectangleControls,rectangleTiming;Timeline.Cue linkedCue;TimelineView timeline;boolean hasAnimatedSource;int seekRevision;
     MediaPlayer sourcePlayer;boolean sourceSeeking,sourcePlayRequested,sourcePlaybackActive;int pendingSeek=-1,trimSeek=-1;TextView sourcePosition;boolean editorVisible;
@@ -397,7 +396,7 @@ public final class EditorActivity extends Activity {
         sourcePosition.setText("Desde "+precise(playFrom)+" s · "+(full?"Original":"Tramo"));
         (full?playFull:play).setText("Pausar");requestSourceSeek(playFrom,true);
     }
-    void invalidatePreview(){if(clipPlayer!=null)clipPlayer.stop();if(visual!=null)visual.invalidate();revision++;result=null;resultSound=null;prepared=null;preparedCues=Collections.emptyList();if(checkFinal!=null)checkFinal.setEnabled(false);stopSound();if(listenSound!=null)listenSound.setEnabled(false);if(save!=null)save.setEnabled(false);if(resultDrawable instanceof Animatable a)a.stop();if(output!=null)output.setImageDrawable(null);resultDrawable=null;if(status!=null)status.setText("Generá la vista previa para comprobar los cambios.");}
+    void invalidatePreview(){if(clipPlayer!=null)clipPlayer.stop();if(visual!=null)visual.invalidate();revision++;result=null;resultSound=null;prepared=null;if(checkFinal!=null)checkFinal.setEnabled(false);stopSound();if(listenSound!=null)listenSound.setEnabled(false);if(save!=null)save.setEnabled(false);if(resultDrawable instanceof Animatable a)a.stop();if(output!=null)output.setImageDrawable(null);resultDrawable=null;if(status!=null)status.setText("Generá la vista previa para comprobar los cambios.");}
     float speedValue(){return new float[]{.75f,1,1.25f,1.5f,2}[speedIndex];}
     void refreshSpeedChips(){if(speedChips==null)return;for(int i=0;i<speedChips.length;i++){Brand.chip(speedChips[i],i==speedIndex);speedChips[i].setTextSize(12);}}
     void setSpeed(int value){if(!ready||working||cutting||speedIndex==value)return;pauseSource();speedIndex=value;refreshSpeedChips();if(total>=200)updateTrim(false);else{refreshTimeline();refreshAudio();}invalidatePreview();}
@@ -608,9 +607,9 @@ public final class EditorActivity extends Activity {
             byte[] audioBytes=sound==0?null:StickerSound.createEdited(this,soundUri,soundStart,Math.min(soundLength,audioWindow-soundDelay),soundDelay,soundVolume,sound==1?edit.speed():1f,soundLimit,voiceSettings);
             FramePreview d=new FramePreview(rendered);String elapsed=PerfTime.seconds(began);
             runOnUiThread(()->{if(isDestroyed())return;working=false;preview.setEnabled(ready);if(revision!=rev){status.setText("Los ajustes cambiaron. Generá otra vista previa.");return;}
-                if(resultDrawable instanceof Animatable a)a.stop();resultDrawable=d;prepared=rendered;preparedCues=dialogue;result=null;resultSound=audioBytes;
+                if(resultDrawable instanceof Animatable a)a.stop();resultDrawable=d;prepared=rendered;result=null;resultSound=audioBytes;
                 listenSound.setEnabled(audioBytes!=null);output.setImageDrawable(d);if(editorVisible)d.start();
-                status.setText("Vista rápida · "+elapsed+" · 512 × 512"+(audioBytes==null?"":" · Con sonido")+"\nLa compresión final se realiza al guardar. Podés comprobarla antes.");
+                status.setText("Vista rápida · "+elapsed+" · 512 × 512"+(rendered.size()>1?" · "+rendered.size()+" cuadros":"")+(audioBytes==null?"":" · Con sonido")+"\nLa compresión final se realiza al guardar. Podés comprobarla antes.");
                 save.setEnabled(true);checkFinal.setEnabled(true);
             });
         }catch(Exception|OutOfMemoryError e){renderFailed(rev,e);}});
@@ -623,21 +622,21 @@ public final class EditorActivity extends Activity {
     });}
     void save(){exportPrepared(true);}
     void exportPrepared(boolean store){
-        if(!hasPreview()||working)return;final byte[] existing=result, audioBytes=resultSound;final List<Workshop.Frame> framesToEncode=prepared;final List<Timeline.Cue> savedCues=preparedCues;final boolean protectMotion=!isVideo&&!hasAnimatedSource&&motionId()==MotionCatalog.SCREAM;
+        if(!hasPreview()||working)return;final byte[] existing=result, audioBytes=resultSound;final List<Workshop.Frame> framesToEncode=prepared;
         String n=name.getText().toString().trim();if(n.isEmpty())n=phrase.getText().toString().trim();if(n.isEmpty()&&!cues.isEmpty())n=cues.get(0).text();if(n.isEmpty())n="Sticker";final String label=n;
         final int rev=revision;final long began=SystemClock.elapsedRealtime();
         working=true;save.setEnabled(false);preview.setEnabled(false);checkFinal.setEnabled(false);stopSound();status.setText(existing!=null?"Guardando…":"Comprimiendo sticker para WhatsApp…");
         worker.execute(()->{try{
-            Workshop.MotionEncoding encoded=existing!=null?new Workshop.MotionEncoding(existing,Workshop.SIZE):protectMotion?Workshop.encodeMotion(framesToEncode):new Workshop.MotionEncoding(Workshop.encodeAdaptive(framesToEncode,savedCues),Workshop.SIZE);byte[] b=encoded.bytes();
+            Workshop.MotionEncoding encoded=existing!=null?new Workshop.MotionEncoding(existing,Workshop.SIZE):Workshop.encodeMotion(framesToEncode);byte[] b=encoded.bytes();
             if(store){
                 SingleStore.save(this,label,b,audioBytes);
                 runOnUiThread(()->{if(!isDestroyed()){Toast.makeText(this,"Sticker guardado · "+PerfTime.seconds(began),Toast.LENGTH_SHORT).show();finish();}});
             }else{
-                Drawable d=protectMotion?Workshop.finalMotionPreview(b):ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(b)));String elapsed=PerfTime.seconds(began);
+                FramePreview d=Workshop.finalMotionPreview(b);String elapsed=PerfTime.seconds(began);
                 runOnUiThread(()->{if(isDestroyed())return;working=false;preview.setEnabled(ready);if(revision!=rev){status.setText("Los ajustes cambiaron. Generá otra vista previa.");return;}
-                    if(resultDrawable instanceof Animatable a)a.stop();resultDrawable=d;result=b;prepared=null;preparedCues=Collections.emptyList();output.setImageDrawable(d);
-                    if(d instanceof AnimatedImageDrawable a)a.setRepeatCount(AnimatedImageDrawable.REPEAT_INFINITE);if(editorVisible&&d instanceof Animatable a)a.start();
-                    status.setText("Resultado final · "+(b.length/1024)+" KB · "+elapsed+" · 512 × 512"+(encoded.detail()<Workshop.SIZE?" · Detalle optimizado, movimiento intacto":"")+(audioBytes==null?"":" · Con sonido"));save.setEnabled(true);
+                    if(resultDrawable instanceof Animatable a)a.stop();resultDrawable=d;result=b;prepared=null;output.setImageDrawable(d);
+                    if(editorVisible)d.start();
+                    status.setText("Resultado final · "+(b.length/1024)+" KB · "+elapsed+" · 512 × 512"+(framesToEncode!=null&&framesToEncode.size()>1?" · "+framesToEncode.size()+" cuadros conservados":"")+(encoded.detail()<Workshop.SIZE?" · Detalle optimizado, movimiento intacto":"")+(d.displayDetail()<Workshop.SIZE?" · Vista reducida por memoria":"")+(audioBytes==null?"":" · Con sonido"));save.setEnabled(true);
                 });
             }
         }catch(Exception|OutOfMemoryError e){renderFailed(rev,e);}});

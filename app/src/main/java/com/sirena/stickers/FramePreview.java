@@ -18,6 +18,7 @@ final class FramePreview extends Drawable implements Animatable {
         this.frames=frames;ends=new int[frames.size()];
         int elapsed=0;for(int i=0;i<ends.length;i++){elapsed+=Math.max(8,frames.get(i).ms());ends[i]=elapsed;}
     }
+    int displayDetail(){return frames.isEmpty()?Workshop.SIZE:Math.max(frames.get(0).image().getWidth(),frames.get(0).image().getHeight());}
     @Override public int getIntrinsicWidth(){return Workshop.SIZE;}
     @Override public int getIntrinsicHeight(){return Workshop.SIZE;}
     @Override public void draw(Canvas canvas){
