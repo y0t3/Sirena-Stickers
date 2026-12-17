@@ -13,7 +13,6 @@ import android.graphics.drawable.*;
 import android.text.*;
 import android.view.*;
 import android.widget.*;
-import java.nio.ByteBuffer;
 import org.json.JSONObject;
 import java.util.concurrent.*;
 
@@ -211,14 +210,14 @@ public final class TextEditorActivity extends Activity {
         final int rev=revision;long began=SystemClock.elapsedRealtime();
         working=true;generate.setEnabled(false);save.setEnabled(false);checkFinal.setEnabled(false);player.stop();status.setText(existing==null?"Comprimiendo sticker para WhatsApp…":"Guardando…");
         worker.execute(()->{try{
-            byte[] bytes=existing!=null?existing:Workshop.encodeAdaptive(frames);
+            Workshop.MotionEncoding encoded=existing!=null?new Workshop.MotionEncoding(existing,Workshop.SIZE):Workshop.encodeMotion(frames);byte[] bytes=encoded.bytes();
             if(store){SingleStore.save(this,label,bytes,audio);runOnUiThread(()->{if(!isDestroyed()){Toast.makeText(this,"Sticker guardado · "+PerfTime.seconds(began),Toast.LENGTH_SHORT).show();finish();}});}
             else{
-                Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(bytes)));String elapsed=PerfTime.seconds(began);
+                FramePreview d=Workshop.finalMotionPreview(bytes);String elapsed=PerfTime.seconds(began);
                 runOnUiThread(()->{if(isDestroyed())return;working=false;generate.setEnabled(true);if(revision!=rev){status.setText("Los ajustes cambiaron. Volvé a generar.");return;}
                     if(drawable instanceof Animatable a)a.stop();drawable=d;result=bytes;prepared=null;preview.setImageDrawable(d);
-                    if(d instanceof AnimatedImageDrawable a){a.setRepeatCount(AnimatedImageDrawable.REPEAT_INFINITE);if(visible)a.start();}
-                    status.setText("Resultado final · "+(bytes.length/1024)+" KB · "+elapsed+" · 512 × 512");save.setEnabled(true);
+                    if(visible)d.start();
+                    status.setText("Resultado final · "+(bytes.length/1024)+" KB · "+elapsed+" · 512 × 512"+(encoded.detail()<Workshop.SIZE?" · Detalle optimizado, movimiento intacto":"")+(audio!=null?" · Con sonido":""));save.setEnabled(true);
                 });
             }
         }catch(Exception|OutOfMemoryError e){failed(rev,e);}});

@@ -88,7 +88,7 @@ final class TextSticker {
         }
         return b;
     }
-    static byte[] create(Options o)throws Exception{List<Workshop.Frame> frames=render(o);try{return Workshop.encodeAdaptive(frames);}finally{for(Workshop.Frame f:frames)f.image().recycle();}}
+    static byte[] create(Options o)throws Exception{List<Workshop.Frame> frames=render(o);try{return Workshop.encodeMotion(frames).bytes();}finally{for(Workshop.Frame f:frames)f.image().recycle();}}
     static List<Workshop.Frame> render(Options o)throws Exception{
         Bitmap base=base(o);try{return render(o,base);}finally{base.recycle();}
     }

@@ -623,21 +623,21 @@ public final class EditorActivity extends Activity {
     });}
     void save(){exportPrepared(true);}
     void exportPrepared(boolean store){
-        if(!hasPreview()||working)return;final byte[] existing=result, audioBytes=resultSound;final List<Workshop.Frame> framesToEncode=prepared;final List<Timeline.Cue> savedCues=preparedCues;
+        if(!hasPreview()||working)return;final byte[] existing=result, audioBytes=resultSound;final List<Workshop.Frame> framesToEncode=prepared;final List<Timeline.Cue> savedCues=preparedCues;final boolean protectMotion=!isVideo&&!hasAnimatedSource&&motionId()==MotionCatalog.SCREAM;
         String n=name.getText().toString().trim();if(n.isEmpty())n=phrase.getText().toString().trim();if(n.isEmpty()&&!cues.isEmpty())n=cues.get(0).text();if(n.isEmpty())n="Sticker";final String label=n;
         final int rev=revision;final long began=SystemClock.elapsedRealtime();
         working=true;save.setEnabled(false);preview.setEnabled(false);checkFinal.setEnabled(false);stopSound();status.setText(existing!=null?"Guardando…":"Comprimiendo sticker para WhatsApp…");
         worker.execute(()->{try{
-            byte[] b=existing!=null?existing:Workshop.encodeAdaptive(framesToEncode,savedCues);
+            Workshop.MotionEncoding encoded=existing!=null?new Workshop.MotionEncoding(existing,Workshop.SIZE):protectMotion?Workshop.encodeMotion(framesToEncode):new Workshop.MotionEncoding(Workshop.encodeAdaptive(framesToEncode,savedCues),Workshop.SIZE);byte[] b=encoded.bytes();
             if(store){
                 SingleStore.save(this,label,b,audioBytes);
                 runOnUiThread(()->{if(!isDestroyed()){Toast.makeText(this,"Sticker guardado · "+PerfTime.seconds(began),Toast.LENGTH_SHORT).show();finish();}});
             }else{
-                Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(b)));String elapsed=PerfTime.seconds(began);
+                Drawable d=protectMotion?Workshop.finalMotionPreview(b):ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(b)));String elapsed=PerfTime.seconds(began);
                 runOnUiThread(()->{if(isDestroyed())return;working=false;preview.setEnabled(ready);if(revision!=rev){status.setText("Los ajustes cambiaron. Generá otra vista previa.");return;}
                     if(resultDrawable instanceof Animatable a)a.stop();resultDrawable=d;result=b;prepared=null;preparedCues=Collections.emptyList();output.setImageDrawable(d);
-                    if(d instanceof AnimatedImageDrawable a){a.setRepeatCount(AnimatedImageDrawable.REPEAT_INFINITE);if(editorVisible)a.start();}
-                    status.setText("Resultado final · "+(b.length/1024)+" KB · "+elapsed+" · 512 × 512"+(audioBytes==null?"":" · Con sonido"));save.setEnabled(true);
+                    if(d instanceof AnimatedImageDrawable a)a.setRepeatCount(AnimatedImageDrawable.REPEAT_INFINITE);if(editorVisible&&d instanceof Animatable a)a.start();
+                    status.setText("Resultado final · "+(b.length/1024)+" KB · "+elapsed+" · 512 × 512"+(encoded.detail()<Workshop.SIZE?" · Detalle optimizado, movimiento intacto":"")+(audioBytes==null?"":" · Con sonido"));save.setEnabled(true);
                 });
             }
         }catch(Exception|OutOfMemoryError e){renderFailed(rev,e);}});

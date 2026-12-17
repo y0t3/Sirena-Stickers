@@ -7,7 +7,7 @@ import java.util.*;
 final class StickerMotion {
     static final String[] NAMES=MotionCatalog.NAMES;
     static final int FIRST=MotionCatalog.FIRST;
-    static final String[] DESCRIPTIONS={"Sin movimiento.","Golpe de escala y líneas de impacto.","Canales de color y cortes digitales.","Halo eléctrico rosa y turquesa.","La figura aparece de lado a lado.","Gira sobre su eje y vuelve al frente.","Rastro de siluetas en movimiento.","Se desarma en piezas y se vuelve a unir.","Agrandamiento brusco, sacudidas fuertes y vibración sostenida."};
+    static final String[] DESCRIPTIONS={"Sin movimiento.","Golpe de escala y líneas de impacto.","Canales de color y cortes digitales.","Halo eléctrico rosa y turquesa.","La figura aparece de lado a lado.","Gira sobre su eje y vuelve al frente.","Rastro de siluetas en movimiento.","Se desarma en piezas y se vuelve a unir.","Nace pequeño, crece, vibra con fuerza brevemente y queda quieto. El grito no se alarga con el sonido."};
     static String[] choices(int legacyId,String oldName){return MotionCatalog.choices(legacyId,oldName);}
     static int selectedId(int index,int legacyId){return MotionCatalog.selectedId(index,legacyId);}
     static int selectedIndex(int id){return MotionCatalog.selectedIndex(id);}
@@ -92,12 +92,13 @@ final class StickerMotion {
     }
     static List<Workshop.Frame> render(Bitmap source,Rect box,RectF placement,int effect,int duration){
         ArrayList<Workshop.Frame> frames=new ArrayList<>();
-        int count=MotionCatalog.frames(duration);
+        int[] edges=effect==MotionCatalog.SCREAM?MotionCatalog.screamEdges(duration):null;
+        int count=edges==null?MotionCatalog.frames(duration):edges.length-1;
         try{
             for(int i=0;i<count;i++){
                 if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();
                 Bitmap out=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888);
-                int a=MotionCatalog.edge(duration,count,i),z=MotionCatalog.edge(duration,count,i+1);
+                int a=edges==null?MotionCatalog.edge(duration,count,i):edges[i],z=edges==null?MotionCatalog.edge(duration,count,i+1):edges[i+1];
                 frames.add(new Workshop.Frame(out,z-a));if(effect==MotionCatalog.SCREAM)scream(new Canvas(out),source,box,placement,i,a,duration);else effect(new Canvas(out),source,box,placement,effect,i/(float)count);
             }
             return frames;

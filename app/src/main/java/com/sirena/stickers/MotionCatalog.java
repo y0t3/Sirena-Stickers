@@ -17,16 +17,31 @@ final class MotionCatalog {
     }
     static int selectedIndex(int id){return legacy(id)?NAMES.length:index(id);}
     static final int SCREAM=17;
+    // One short shout, not a normalized animation stretched to the audio length.
+    static final int SCREAM_GROW=240,SCREAM_SETTLE=640,SCREAM_STEP=40;
     record Scream(float scale,float dx,float dy,float rotation){}
     static Scream scream(int frame,int elapsed,int duration){
-        if(frame==0)return new Scream(.62f,0,0,0);
-        float hit=(float)Math.exp(-Math.max(0,elapsed-80)/260f);
-        float tail=Math.max(0,Math.min(1,(duration-elapsed)/180f));
-        float energy=(.70f+.30f*hit)*tail;
-        int h=frame*0x9e3779b9;h^=h>>>16;
-        float side=(frame%2==0?-1:1),vertical=((h&31)/15.5f-1);
-        float scale=1f+.29f*hit+.09f*energy*side;
-        return new Scream(scale,side*(13+13*hit)*energy,vertical*15*energy,side*(2.8f+2.1f*hit)*energy);
+        int t=Math.max(0,elapsed);
+        if(t<SCREAM_GROW){
+            float u=t/(float)SCREAM_GROW;
+            // Accelerate out of the center, then arrive exactly at the chosen text size.
+            float growth=u*u*(3-2*u);
+            return new Scream(.12f+.88f*growth,0,0,0);
+        }
+        if(t>=SCREAM_SETTLE)return new Scream(1,0,0,0);
+        int beat=(t-SCREAM_GROW)/SCREAM_STEP;
+        float energy=1-Math.max(0,t-(SCREAM_GROW+160))/(float)(SCREAM_SETTLE-SCREAM_GROW-160);
+        float side=(beat&1)==0?1:-1;
+        float vertical=switch(beat%4){case 0->-.60f;case 1->.72f;case 2->.33f;default->-.77f;};
+        return new Scream(1+.045f*energy*side,side*20*energy,vertical*15*energy,side*2.5f*energy);
+    }
+    /** Tick edges in milliseconds: fast movement, one efficient final hold. */
+    static int[] screamEdges(int duration){
+        int total=Math.max(1000,Math.min(9800,duration));
+        int[] edges=new int[SCREAM_SETTLE/SCREAM_STEP+2];
+        for(int i=0;i<edges.length-1;i++)edges[i]=i*SCREAM_STEP;
+        edges[edges.length-1]=total;
+        return edges;
     }
     static int frames(int duration){return Math.min(60,Math.max(2,(duration+79)/80));}
     static int edge(int duration,int count,int i){return duration*i/count;}

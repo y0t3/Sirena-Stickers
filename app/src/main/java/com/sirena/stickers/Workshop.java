@@ -42,7 +42,8 @@ final class Workshop {
         int sum=0;for(int i=12;i+8<=bytes.length;){int n=u32(bytes,i+4);long end=i+8L+n;if(end>bytes.length)throw new IOException("WebP dañado");if(tag(bytes,i,"ANMF")&&n>=16){sum+=Math.max(8,le(bytes,i+20));if(sum>3600000)throw new IOException("Animación demasiado larga");}i=(int)(end+(n&1));}return sum;
     }
     static Clip webp(byte[] bytes)throws Exception{return webp(bytes,0,10000);}
-    static Clip webp(byte[] bytes,int startMs,int durationMs)throws Exception{
+    static Clip webp(byte[] bytes,int startMs,int durationMs)throws Exception{return webp(bytes,startMs,durationMs,false);}
+    private static Clip webp(byte[] bytes,int startMs,int durationMs,boolean exact)throws Exception{
         if(bytes.length<20||!tag(bytes,0,"RIFF")||!tag(bytes,8,"WEBP")||PackStore.u32(bytes,4)+8!=bytes.length)throw new IOException("WebP inválido");
         int w=0,h=0;for(int i=12;i+8<=bytes.length;){int n=u32(bytes,i+4);long end=i+8L+n;if(end>bytes.length)throw new IOException("WebP dañado");if(tag(bytes,i,"VP8X")&&n>=10){w=le(bytes,i+12)+1;h=le(bytes,i+15)+1;break;}i=(int)(end+(n&1));}
         if(w>1024||h>1024)throw new IOException("WebP mayor a 1024 px; reducí el archivo primero");
@@ -67,7 +68,7 @@ final class Workshop {
                     c.drawBitmap(part,null,rect,null);part.recycle();
                     int frameEnd=clock+Math.max(8,ms),overlap=Math.min(frameEnd,endMs)-Math.max(clock,startMs);
                     if(overlap>0){
-                        if(frames.isEmpty()||frames.get(frames.size()-1).ms()>=step){frames.add(new Frame(fit(canvas.copy(Bitmap.Config.ARGB_8888,false),SIZE),overlap));}
+                        if(exact||frames.isEmpty()||frames.get(frames.size()-1).ms()>=step){frames.add(new Frame(fit(canvas.copy(Bitmap.Config.ARGB_8888,false),SIZE),overlap));}
                         else{int last=frames.size()-1;Frame old=frames.get(last);frames.set(last,new Frame(old.image(),old.ms()+overlap));}
                     }
                     clock=frameEnd;
@@ -81,7 +82,7 @@ final class Workshop {
                 frames.add(new Frame(b,100));
             }
             return new Clip(frames,frames.get(0).image().getWidth(),frames.get(0).image().getHeight());
-        }catch(Exception e){for(Frame f:frames)f.image().recycle();throw e;}finally{if(canvas!=null)canvas.recycle();}
+        }catch(Exception|OutOfMemoryError e){for(Frame f:frames)f.image().recycle();throw e;}finally{if(canvas!=null)canvas.recycle();}
     }
     static Clip gif(byte[] bytes,int startMs,int durationMs)throws Exception{
         Movie movie=Movie.decodeByteArray(bytes,0,bytes.length);if(movie==null||movie.width()<1||movie.height()<1)throw new IOException("GIF inválido");
@@ -146,30 +147,65 @@ final class Workshop {
         }
         if(!image)throw new IOException("No hay imagen WebP");return out.toByteArray();
     }
-    static byte[] animation(List<Frame> frames,int quality)throws Exception{
+    /** Lower spatial detail rather than lose temporal samples, if the file is too large. */
+    static byte[] motionFrame(Bitmap image,int quality,int detail)throws IOException{
+        if(detail>=SIZE)return still(image,quality);
+        Bitmap low=Bitmap.createScaledBitmap(image,detail,detail,true),full=null;
+        try{full=Bitmap.createScaledBitmap(low,image.getWidth(),image.getHeight(),true);return still(full,quality);}
+        finally{if(full!=null&&full!=low&&full!=image)full.recycle();if(low!=image)low.recycle();}
+    }
+    static byte[] animation(List<Frame> frames,int quality)throws Exception{return animation(frames,quality,SIZE);}
+    static byte[] animation(List<Frame> frames,int quality,int detail)throws Exception{
         ByteArrayOutputStream body=new ByteArrayOutputStream();put(body,vp8x(18,SIZE,SIZE));put(body,chunk("ANIM",new byte[6]));
-        for(Frame f:frames){ByteArrayOutputStream data=new ByteArrayOutputStream();number(data,0,6);number(data,SIZE-1,3);number(data,SIZE-1,3);number(data,Math.max(8,f.ms()),3);data.write(2);put(data,payload(still(f.image(),quality)));put(body,chunk("ANMF",data.toByteArray()));if(body.size()>LIMIT)return null;}
+        for(Frame f:frames){ByteArrayOutputStream data=new ByteArrayOutputStream();number(data,0,6);number(data,SIZE-1,3);number(data,SIZE-1,3);number(data,Math.max(8,f.ms()),3);data.write(2);put(data,payload(motionFrame(f.image(),quality,detail)));put(body,chunk("ANMF",data.toByteArray()));if(body.size()>LIMIT)return null;}
         return riff(body.toByteArray());
     }
-    static byte[] encode(List<Frame> frames)throws Exception{
+    static byte[] encode(List<Frame> frames)throws Exception{return encode(frames,SIZE);}
+    static byte[] encode(List<Frame> frames,int detail)throws Exception{
         int duration=0;for(Frame f:frames)duration+=f.ms();if(duration>10000)throw new IOException("Máximo 10 segundos por sticker");
         int[] qualities={85,72,60,48,36,24,12};
         for(int j=0;j<qualities.length;j++){
             int q=qualities[j];
-            // Probe evenly spaced frames instead of repeatedly encoding the entire clip.
-            // The lowest quality is always attempted; the actual WebP is still validated.
+            // Probe evenly spaced frames; always attempt lowest quality.
             if(frames.size()>=12&&j<qualities.length-1){
                 long sample=0;int samples=5;
                 for(int k=0;k<samples;k++){
                     Frame f=frames.get(k*(frames.size()-1)/(samples-1));
-                    sample+=payload(still(f.image(),q)).length+24L;
+                    sample+=payload(motionFrame(f.image(),q,detail)).length+24L;
                 }
                 if(sample*frames.size()/samples>PackStore.MAX_ANIM*1.35)continue;
             }
-            byte[] b=frames.size()==1?still(frames.get(0).image(),q):animation(frames,q);
+            byte[] b=frames.size()==1?still(frames.get(0).image(),q):animation(frames,q,detail);
             if(b!=null&&b.length<=(frames.size()==1?PackStore.MAX_STATIC:PackStore.MAX_ANIM)){PackStore.validate(b);return b;}
         }
         throw new IOException("No entró en el límite de WhatsApp. Probá un tramo más corto.");
+    }
+    record MotionEncoding(byte[] bytes,int detail){}
+    static MotionEncoding encodeMotion(List<Frame> frames)throws Exception{
+        if(frames.size()<2)return new MotionEncoding(encode(frames),SIZE);
+        int[] expected=new int[frames.size()];for(int i=0;i<expected.length;i++)expected[i]=Math.max(8,frames.get(i).ms());
+        IOException first=null;
+        for(int detail:new int[]{SIZE,384,288,224,160,128}){
+            try{
+                byte[] bytes=encode(frames,detail);
+                if(!Arrays.equals(expected,WebpTiming.durations(bytes)))throw new IOException("El resultado no conserva los tiempos del movimiento");
+                return new MotionEncoding(bytes,detail);
+            }catch(IOException e){if(first==null)first=e;}
+        }
+        throw new IOException("No se pudo comprimir sin perder el movimiento. Probá una frase más corta o menos efectos de estilo.",first);
+    }
+    /** Decode the actual compressed frames, without the import sampler or a lazy decoder.
+        The same wall-clock playback as the quick preview keeps short motion faithful. */
+    static FramePreview finalMotionPreview(byte[] bytes)throws Exception{
+        Clip clip=webp(bytes,0,10000,true);
+        try{
+            int[] times=WebpTiming.durations(bytes);
+            if(times.length>0){
+                if(clip.frames().size()!=times.length)throw new IOException("Faltan fotogramas en el resultado final");
+                for(int i=0;i<times.length;i++)if(clip.frames().get(i).ms()!=times[i])throw new IOException("Tiempos del resultado final incorrectos");
+            }
+            return new FramePreview(clip.frames());
+        }catch(Exception|OutOfMemoryError e){release(clip);throw e;}
     }
     static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green)throws Exception{
         return convert(c,uri,startMs,durationMs,green,null);
