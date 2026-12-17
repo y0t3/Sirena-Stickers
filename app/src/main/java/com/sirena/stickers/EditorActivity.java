@@ -29,6 +29,7 @@ public final class EditorActivity extends Activity {
     SeekBar start,span,size,zoom,cropX,cropY; TextView startLabel,spanLabel,sizeLabel,status,sourceLabel; EditText name,phrase;
     CheckBox green; Spinner style,font,position,framing,imageMotion;int speedIndex=1;Button[] speedChips;Button imageMode,textMode;AudioWaveform waveform; LinearLayout trim,stillControls,movingControls,dialoguePanel; ToolSections tools;
     boolean isVideo=false,ready=false,changing=false,working=false; int total=0,revision=0,rangeStart=0; RangeTimeline rangeTimeline; LinearLayout fineControls;
+    final FrameCache renderCache=new FrameCache(); List<Workshop.Frame> prepared; List<Timeline.Cue> preparedCues=Collections.emptyList(); Button checkFinal;
     byte[] result,resultSound; Drawable sourceDrawable,resultDrawable; Spinner soundMode; Button listenSound; TextView soundLabel; Uri audioUri; AudioActions.Player clipPlayer; android.media.MediaPlayer soundPlayer; File soundPreview;
     final ArrayList<Timeline.Cue> cues=new ArrayList<>();Timeline.Mask mask;LinearLayout cueList;SeekBar cursor;TextView cursorLabel,activeLabel,maskLabel;Spinner coverStyle,coverScope;Button chooseMaskCue,rectangleButton,removeRectangle;LinearLayout rectangleControls,rectangleTiming;Timeline.Cue linkedCue;TimelineView timeline;boolean hasAnimatedSource;int seekRevision;
     MediaPlayer sourcePlayer;boolean sourceSeeking,sourcePlayRequested,sourcePlaybackActive;int pendingSeek=-1,trimSeek=-1;TextView sourcePosition;boolean editorVisible;
@@ -142,6 +143,7 @@ public final class EditorActivity extends Activity {
         status=label("Generá la vista previa para comprobar animación y transparencia.",13,MUTED);out.addView(status);space(out,8);
         preview=btn("Generar vista previa",v->generate());preview.setEnabled(false);button(out,preview);
         listenSound=btn("Reproducir sticker con sonido",v->playSound());listenSound.setEnabled(false);button(out,listenSound);
+        checkFinal=btn("Comprobar resultado final",v->exportPrepared(false));checkFinal.setEnabled(false);button(out,checkFinal);
         save=btn("Guardar sticker",v->save());save.setEnabled(false);button(out,save);
         Button back=btn("Volver",v->finish());back.setBackground(rounded(Brand.INK));button(root,back);
         SeekBar.OnSeekBarChangeListener listener=new SeekBar.OnSeekBarChangeListener(){
@@ -180,7 +182,7 @@ public final class EditorActivity extends Activity {
             final Uri original=uri,sound=soundMode.getSelectedItemPosition()==2?audioUri:null;final Bitmap cut=cutout;final String id=draftId;final boolean videoFile=isVideo;final List<LayerStack.Layer> layerSnapshot=layerPanel.snapshot();
             working=true;preview.setEnabled(false);save.setEnabled(false);pauseSource();stopSound();clipPlayer.stop();
             BrandDialog.Progress progress=new BrandDialog.Progress(this);progress.setMessage("Guardando original y ajustes…");progress.setCancelable(false);progress.show();
-            worker.execute(()->{try{DraftStore.Draft d=DraftStore.save(this,id,j,original,videoFile,sound,cut,layerSnapshot);runOnUiThread(()->{if(!isDestroyed()){draftId=d.id();getIntent().putExtra("draft_id",draftId);Toast.makeText(this,"Borrador guardado",Toast.LENGTH_SHORT).show();}});}catch(Exception ex){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"No se pudo guardar: "+ex.getMessage(),Toast.LENGTH_LONG).show();});}finally{runOnUiThread(()->{if(!isDestroyed()){progress.dismiss();working=false;preview.setEnabled(ready);save.setEnabled(result!=null);}});}});
+            worker.execute(()->{try{DraftStore.Draft d=DraftStore.save(this,id,j,original,videoFile,sound,cut,layerSnapshot);runOnUiThread(()->{if(!isDestroyed()){draftId=d.id();getIntent().putExtra("draft_id",draftId);Toast.makeText(this,"Borrador guardado",Toast.LENGTH_SHORT).show();}});}catch(Exception ex){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"No se pudo guardar: "+ex.getMessage(),Toast.LENGTH_LONG).show();});}finally{runOnUiThread(()->{if(!isDestroyed()){progress.dismiss();working=false;preview.setEnabled(ready);save.setEnabled(hasPreview());}});}});
         }catch(Exception e){Toast.makeText(this,"No se pudo preparar el borrador",Toast.LENGTH_LONG).show();}
     }
     void restorePendingDraft(){
@@ -379,7 +381,7 @@ public final class EditorActivity extends Activity {
         sourcePosition.setText("Desde "+precise(playFrom)+" s · "+(full?"Original":"Tramo"));
         (full?playFull:play).setText("Pausar");requestSourceSeek(playFrom,true);
     }
-    void invalidatePreview(){if(clipPlayer!=null)clipPlayer.stop();if(visual!=null)visual.invalidate();revision++;result=null;resultSound=null;stopSound();if(listenSound!=null)listenSound.setEnabled(false);if(save!=null)save.setEnabled(false);if(resultDrawable instanceof AnimatedImageDrawable a)a.stop();if(output!=null)output.setImageDrawable(null);resultDrawable=null;if(status!=null)status.setText("Generá la vista previa para comprobar los cambios.");}
+    void invalidatePreview(){if(clipPlayer!=null)clipPlayer.stop();if(visual!=null)visual.invalidate();revision++;result=null;resultSound=null;prepared=null;preparedCues=Collections.emptyList();if(checkFinal!=null)checkFinal.setEnabled(false);stopSound();if(listenSound!=null)listenSound.setEnabled(false);if(save!=null)save.setEnabled(false);if(resultDrawable instanceof Animatable a)a.stop();if(output!=null)output.setImageDrawable(null);resultDrawable=null;if(status!=null)status.setText("Generá la vista previa para comprobar los cambios.");}
     float speedValue(){return new float[]{.75f,1,1.25f,1.5f,2}[speedIndex];}
     void refreshSpeedChips(){if(speedChips==null)return;for(int i=0;i<speedChips.length;i++){Brand.chip(speedChips[i],i==speedIndex);speedChips[i].setTextSize(12);}}
     void setSpeed(int value){if(!ready||working||cutting||speedIndex==value)return;pauseSource();speedIndex=value;refreshSpeedChips();if(total>=200)updateTrim(false);else{refreshTimeline();refreshAudio();}invalidatePreview();}
@@ -482,35 +484,62 @@ public final class EditorActivity extends Activity {
     void finishRecording(boolean keep){handler.removeCallbacks(recordLimit);boolean ok=false;if(recorder!=null){try{if(recording){recorder.stop();ok=true;}}catch(Exception ignored){}try{recorder.release();}catch(Exception ignored){}recorder=null;}recording=false;if(recordingDialog!=null){recordingDialog.dismiss();recordingDialog=null;}File temp=recordingTemp;recordingTemp=null;if(temp==null)return;if(keep&&ok&&temp.length()>0){if(recordedFile!=null)recordedFile.delete();recordedFile=temp;setAudio(Uri.fromFile(temp),"Mi grabación");}else{temp.delete();if(keep)soundLabel.setText("Grabación demasiado corta. Probá de nuevo.");}}
 
     void stopSound(){if(soundPlayer!=null){soundPlayer.release();soundPlayer=null;}if(soundPreview!=null){soundPreview.delete();soundPreview=null;}}
-    void playSound(){if(resultSound==null)return;clipPlayer.stop();pauseSource();stopSound();try{soundPreview=File.createTempFile("listen-",".opus",getCacheDir());PackStore.write(soundPreview,resultSound);soundPlayer=new android.media.MediaPlayer();soundPlayer.setDataSource(soundPreview.getAbsolutePath());soundPlayer.setOnPreparedListener(mp->{if(resultDrawable instanceof AnimatedImageDrawable a){a.stop();a.start();}mp.start();});soundPlayer.setOnCompletionListener(mp->stopSound());soundPlayer.prepareAsync();}catch(Exception ex){stopSound();status.setText("No se pudo reproducir el audio");}}
+    void playSound(){if(resultSound==null)return;clipPlayer.stop();pauseSource();stopSound();try{soundPreview=File.createTempFile("listen-",".opus",getCacheDir());PackStore.write(soundPreview,resultSound);soundPlayer=new android.media.MediaPlayer();soundPlayer.setDataSource(soundPreview.getAbsolutePath());soundPlayer.setOnPreparedListener(mp->{if(resultDrawable instanceof Animatable a){a.stop();a.start();}mp.start();});soundPlayer.setOnCompletionListener(mp->stopSound());soundPlayer.prepareAsync();}catch(Exception ex){stopSound();status.setText("No se pudo reproducir el audio");}}
     void generate(){
-        if(!ready||working||cutting)return;if(tools!=null)tools.reveal("Resultado");if(total>=200&&finalDuration()>ClipTiming.MAX_STICKER_MS){status.setText("El sticker final no puede superar 10 segundos.");return;}final int scope=coverScope.getSelectedItemPosition(),selected=cues.indexOf(linkedCue);if(mask!=null&&((scope==1&&cues.isEmpty())||(scope==2&&selected<0))){status.setText("Elegí una frase para el rectángulo o Todo el sticker.");return;}for(Timeline.Cue cue:cues)if(cue.end()>finalDuration()){status.setText("Hay frases fuera del tramo. Ajustá sus tiempos.");return;}final int rev=revision;final int offset=total>=200?start.getProgress():0,duration=total>=200?span.getProgress()+200:2500;
+        if(!ready||working||cutting)return;if(tools!=null)tools.reveal("Resultado");if(hasPreview())return;if(total>=200&&finalDuration()>ClipTiming.MAX_STICKER_MS){status.setText("El sticker final no puede superar 10 segundos.");return;}final int scope=coverScope.getSelectedItemPosition(),selected=cues.indexOf(linkedCue);if(mask!=null&&((scope==1&&cues.isEmpty())||(scope==2&&selected<0))){status.setText("Elegí una frase para el rectángulo o Todo el sticker.");return;}for(Timeline.Cue cue:cues)if(cue.end()>finalDuration()){status.setText("Hay frases fuera del tramo. Ajustá sus tiempos.");return;}final int rev=revision;final int offset=total>=200?start.getProgress():0,duration=total>=200?span.getProgress()+200:2500;
         final int sound=soundMode.getSelectedItemPosition();final Uri soundUri=sound==1?uri:audioUri;if(sound==1&&!isVideo){status.setText("Para conservar audio original elegí un video.");return;}if(sound==2&&soundUri==null){status.setText("Elegí un archivo, grabación o efecto.");return;}final int soundStart=sound==1?offset:audioStart.getProgress()*100,soundDelay=audioDelay.getProgress()*100,soundLength=sound==2?selectedAudioLength():audioLength.getProgress()==98?9800:Math.max(1,audioLength.getProgress())*100,soundVolume=audioVolume.getProgress();
         final ArrayList<Timeline.Cue> dialogue=new ArrayList<>();for(Timeline.Cue cue:cues)dialogue.add(new Timeline.Cue(cue.start(),cue.end(),cue.text(),cue.style(),cue.position(),cue.size(),Float.isFinite(cue.x())?cue.x():.5f,Float.isFinite(cue.y())?cue.y():VisualLayout.defaultY(cue.position()),cue.font()));final Timeline.Mask patch=mask;final boolean remove=green.isChecked();final MotionCutout.Mode cutMode=motionCut;final List<LayerStack.Layer> layerSnapshot=layerPanel.snapshot();
         final Workshop.Edit edit=new Workshop.Edit(framing.getSelectedItemPosition()==1,1+zoom.getProgress()/100f,cropX.getProgress()/100f,cropY.getProgress()/100f,speedValue(),imageMotion.getSelectedItemPosition(),visualSpec());
         final StickerText.Options opt=new StickerText.Options(phrase.getText().toString(),style.getSelectedItemPosition(),position.getSelectedItemPosition(),28+size.getProgress(),textX,Float.isFinite(textY)?textY:VisualLayout.defaultY(position.getSelectedItemPosition()),font.getSelectedItemPosition());
-        working=true;preview.setEnabled(false);save.setEnabled(false);status.setText(cutMode==MotionCutout.Mode.NONE?"Procesando vista previa…":"Preparando recorte inteligente…");
+        working=true;preview.setEnabled(false);save.setEnabled(false);checkFinal.setEnabled(false);status.setText("Preparando vista rápida…");
         pauseSource();stopSound();clipPlayer.stop();
+        final long began=SystemClock.elapsedRealtime();final Uri source=uri;
         worker.execute(()->{try{
-            byte[] b=Workshop.convert(this,uri,offset,duration,remove,opt,edit,dialogue,patch,scope,selected,cutMode,cutMode==MotionCutout.Mode.NONE?null:(done,count)->runOnUiThread(()->{
-                if(!isDestroyed()&&working&&revision==rev)status.setText(done.equals(count)?"Fondo separado · generando sticker…":"Quitando fondo · "+done+" / "+count);
-            }),layerSnapshot);
-            int webpMs=Workshop.webpDuration(b);int audioWindow=webpMs>0?Math.min(9800,webpMs):9800;
+            List<Workshop.Frame> rendered=Workshop.render(this,source,offset,duration,remove,opt,edit,dialogue,patch,scope,selected,cutMode,
+                (done,count)->renderStatus(rev,"Quitando fondo · "+done+" / "+count),layerSnapshot,renderCache,
+                stage->renderStatus(rev,stage));
+            int audioWindow=rendered.size()>1?Math.min(9800,Workshop.duration(rendered)):9800;
+            if(sound!=0)renderStatus(rev,"Preparando sonido…");
             byte[] audioBytes=sound==0?null:StickerSound.createEdited(this,soundUri,soundStart,Math.min(soundLength,audioWindow-soundDelay),soundDelay,soundVolume,sound==1?edit.speed():1f,sound==1?duration:Integer.MAX_VALUE);
-            Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(b)));
+            FramePreview d=new FramePreview(rendered);String elapsed=PerfTime.seconds(began);
             runOnUiThread(()->{if(isDestroyed())return;working=false;preview.setEnabled(ready);if(revision!=rev){status.setText("Los ajustes cambiaron. Generá otra vista previa.");return;}
-                if(resultDrawable instanceof AnimatedImageDrawable a)a.stop();resultDrawable=d;result=b;resultSound=audioBytes;listenSound.setEnabled(audioBytes!=null);output.setImageDrawable(d);if(d instanceof AnimatedImageDrawable a){a.setRepeatCount(AnimatedImageDrawable.REPEAT_INFINITE);a.start();}status.setText("Vista previa real · "+(b.length/1024)+" KB · 512 × 512"+(audioBytes==null?"":" · Con sonido"));save.setEnabled(true);
+                if(resultDrawable instanceof Animatable a)a.stop();resultDrawable=d;prepared=rendered;preparedCues=dialogue;result=null;resultSound=audioBytes;
+                listenSound.setEnabled(audioBytes!=null);output.setImageDrawable(d);if(editorVisible)d.start();
+                status.setText("Vista rápida · "+elapsed+" · 512 × 512"+(audioBytes==null?"":" · Con sonido")+"\nLa compresión final se realiza al guardar. Podés comprobarla antes.");
+                save.setEnabled(true);checkFinal.setEnabled(true);
             });
-        }catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;working=false;preview.setEnabled(ready);status.setText(e.getMessage()==null?"No se pudo convertir":e.getMessage());});}});
+        }catch(Exception|OutOfMemoryError e){renderFailed(rev,e);}});
     }
-    void save(){
-        if(result==null||working)return;byte[] b=result;final byte[] audioBytes=resultSound;String n=name.getText().toString().trim();if(n.isEmpty())n=phrase.getText().toString().trim();if(n.isEmpty())n="Sticker";final String label=n;
-        working=true;save.setEnabled(false);preview.setEnabled(false);status.setText("Guardando…");
-        worker.execute(()->{try{SingleStore.save(this,label,b,audioBytes);runOnUiThread(()->{if(!isDestroyed()){Toast.makeText(this,"Sticker guardado en Mis stickers",Toast.LENGTH_SHORT).show();finish();}});}catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;working=false;preview.setEnabled(ready);save.setEnabled(result!=null);status.setText(e.getMessage());});}});
+    boolean hasPreview(){return result!=null||prepared!=null;}
+    void renderStatus(int rev,String message){runOnUiThread(()->{if(!isDestroyed()&&working&&revision==rev)status.setText(message);});}
+    void renderFailed(int rev,Throwable e){runOnUiThread(()->{
+        if(isDestroyed())return;working=false;preview.setEnabled(ready);save.setEnabled(hasPreview());checkFinal.setEnabled(prepared!=null);
+        if(revision==rev)status.setText(e instanceof OutOfMemoryError?"No hay memoria suficiente. Probá un tramo más corto.":e.getMessage()==null?"No se pudo convertir":e.getMessage());
+    });}
+    void save(){exportPrepared(true);}
+    void exportPrepared(boolean store){
+        if(!hasPreview()||working)return;final byte[] existing=result, audioBytes=resultSound;final List<Workshop.Frame> framesToEncode=prepared;final List<Timeline.Cue> savedCues=preparedCues;
+        String n=name.getText().toString().trim();if(n.isEmpty())n=phrase.getText().toString().trim();if(n.isEmpty())n="Sticker";final String label=n;
+        final int rev=revision;final long began=SystemClock.elapsedRealtime();
+        working=true;save.setEnabled(false);preview.setEnabled(false);checkFinal.setEnabled(false);stopSound();status.setText(existing!=null?"Guardando…":"Comprimiendo sticker para WhatsApp…");
+        worker.execute(()->{try{
+            byte[] b=existing!=null?existing:Workshop.encodeAdaptive(framesToEncode,savedCues);
+            if(store){
+                SingleStore.save(this,label,b,audioBytes);
+                runOnUiThread(()->{if(!isDestroyed()){Toast.makeText(this,"Sticker guardado · "+PerfTime.seconds(began),Toast.LENGTH_SHORT).show();finish();}});
+            }else{
+                Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(b)));String elapsed=PerfTime.seconds(began);
+                runOnUiThread(()->{if(isDestroyed())return;working=false;preview.setEnabled(ready);if(revision!=rev){status.setText("Los ajustes cambiaron. Generá otra vista previa.");return;}
+                    if(resultDrawable instanceof Animatable a)a.stop();resultDrawable=d;result=b;prepared=null;preparedCues=Collections.emptyList();output.setImageDrawable(d);
+                    if(d instanceof AnimatedImageDrawable a){a.setRepeatCount(AnimatedImageDrawable.REPEAT_INFINITE);if(editorVisible)a.start();}
+                    status.setText("Resultado final · "+(b.length/1024)+" KB · "+elapsed+" · 512 × 512"+(audioBytes==null?"":" · Con sonido"));save.setEnabled(true);
+                });
+            }
+        }catch(Exception|OutOfMemoryError e){renderFailed(rev,e);}});
     }
-    @Override protected void onPause(){super.onPause();editorVisible=false;finishRecording(false);stopSound();clipPlayer.stop();handler.removeCallbacks(trimScrub);pauseSource();if(sourceDrawable instanceof AnimatedImageDrawable a)a.stop();if(resultDrawable instanceof AnimatedImageDrawable a)a.stop();}
-    @Override protected void onResume(){super.onResume();editorVisible=true;if(sourceDrawable instanceof AnimatedImageDrawable a)a.start();if(resultDrawable instanceof AnimatedImageDrawable a)a.start();}
-    @Override protected void onDestroy(){if(layerPanel!=null)layerPanel.dispose();if(waveform!=null)waveform.dispose();if(rangeTimeline!=null)rangeTimeline.release();clipPlayer.stop();finishRecording(false);if(recordedFile!=null)recordedFile.delete();sourcePlayer=null;frames.shutdownNow();stopSound();handler.removeCallbacksAndMessages(null);if(video!=null)video.stopPlayback();if(sourceDrawable instanceof AnimatedImageDrawable a)a.stop();if(resultDrawable instanceof AnimatedImageDrawable a)a.stop();worker.shutdownNow();super.onDestroy();}
+    @Override protected void onPause(){super.onPause();editorVisible=false;finishRecording(false);stopSound();clipPlayer.stop();handler.removeCallbacks(trimScrub);pauseSource();if(sourceDrawable instanceof AnimatedImageDrawable a)a.stop();if(resultDrawable instanceof Animatable a)a.stop();}
+    @Override protected void onResume(){super.onResume();editorVisible=true;if(sourceDrawable instanceof AnimatedImageDrawable a)a.start();if(resultDrawable instanceof Animatable a)a.start();}
+    @Override protected void onDestroy(){if(layerPanel!=null)layerPanel.dispose();if(waveform!=null)waveform.dispose();if(rangeTimeline!=null)rangeTimeline.release();clipPlayer.stop();finishRecording(false);if(recordedFile!=null)recordedFile.delete();sourcePlayer=null;frames.shutdownNow();stopSound();handler.removeCallbacksAndMessages(null);if(video!=null)video.stopPlayback();if(sourceDrawable instanceof AnimatedImageDrawable a)a.stop();if(resultDrawable instanceof Animatable a)a.stop();renderCache.close();prepared=null;if(output!=null)output.setImageDrawable(null);resultDrawable=null;worker.shutdownNow();super.onDestroy();}
     VisualLayout.Spec visualSpec(){return new VisualLayout.Spec(framing!=null&&framing.getSelectedItemPosition()==1,visualZoom,visualX,visualY,contour==null?null:contour.clone(),cutout);}
     void setVisualFrame(Bitmap bitmap,int ms){if(bitmap==null||isDestroyed())return;visualFrame=bitmap;visualTime=ms;if(visual!=null)visual.invalidate();}
     void requestVisualFrame(int ms){requestedVisual=ms;if(!frameBusy)nextVisualFrame();}

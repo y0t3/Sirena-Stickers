@@ -44,6 +44,26 @@ class SelectionTests(unittest.TestCase):
         result=select({"extractor_key":"Instagram","duration":360,"formats":[f("portrait",3840,width=2160,vcodec=None,acodec=None,filesize=200*1024**2)]})
         self.assertEqual(result["height"],3840)
         self.assertTrue(result["verify_tracks"])
+    def test_quality_portrait_and_landscape(self):
+        formats=[f("480",480,width=854),f("720",720,width=1280),f("1080",1080,width=1920)]
+        for mode, name in [("fast","480"),("balanced","720"),("original","1080")]:
+            self.assertTrue(select({"formats":formats},mode)["video"].endswith("/"+name))
+        portrait=[f("480",854,width=480),f("720",1280,width=720),f("1080",1920,width=1080)]
+        self.assertTrue(select({"formats":portrait},"balanced")["video"].endswith("/720"))
+        self.assertTrue(select({"formats":portrait},"fast")["video"].endswith("/480"))
+    def test_quality_fallback_and_separate(self):
+        formats=[f("high",1080,width=1920),f("higher",2160,width=3840)]
+        self.assertTrue(select({"formats":formats},"balanced")["video"].endswith("/high"))
+        self.assertTrue(select({"formats":[f("unknown",None)]},"balanced")["video"].endswith("/unknown"))
+        sep=[f("low",480,acodec="none"),f("high",1080,acodec="none"),f("a",0,vcodec="none",ext="m4a")]
+        result=select({"formats":sep},"balanced")
+        self.assertTrue(result["video"].endswith("/low"))
+        self.assertTrue(result["audio"].endswith("/a"))
+    def test_quality_instagram_fallback(self):
+        formats=[f("high",1920,width=1080,vcodec=None,acodec=None),f("low",854,width=480,vcodec=None,acodec=None)]
+        result=select({"extractor_key":"Instagram","formats":formats},"balanced")
+        self.assertTrue(result["video"].endswith("/low"))
+        self.assertTrue(result["verify_tracks"])
     def test_reject(self):
         for info in [{"is_live":True},{"_type":"playlist"},{"availability":"private"},{"formats":[f("encrypted",has_drm=True)]}]:
             with self.assertRaises(ValueError):select(info)
@@ -59,3 +79,4 @@ for info in ({'formats':[_a],'is_live':True},{'formats':[_a],'has_drm':True},{'f
     try: select_audio(info)
     except ValueError: pass
     else: raise AssertionError('Protected or live audio accepted')
+

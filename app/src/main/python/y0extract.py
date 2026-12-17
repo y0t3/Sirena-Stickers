@@ -41,7 +41,24 @@ def describe_formats(formats):
             f.get("protocol") or "?", " protegido" if f.get("has_drm") else ""))
     return "; ".join(rows) or "sin formatos"
 
-def select(info):
+def choose_quality(formats, quality, original_rank):
+    limit = {"fast": 480, "balanced": 720}.get(quality)
+    if not limit:
+        return max(formats, key=original_rank)
+    def short(f):
+        w, h = f.get("width") or 0, f.get("height") or 0
+        return min(w, h) if w and h else (h or w)
+    known = [f for f in formats if short(f) > 0]
+    if not known:
+        return max(formats, key=original_rank)
+    under = [f for f in known if short(f) <= limit]
+    if under:
+        return max(under, key=lambda f: (short(f), f.get("tbr") or 0))
+    # If the source has no lower rendition, choose the smallest available.
+    return min(known, key=lambda f: (short(f), -(f.get("tbr") or 0)))
+
+
+def select(info, quality="original"):
     if info.get("_type") in ("playlist", "multi_video") or info.get("is_live"):
         raise ValueError("Solo se admite un video individual, no emisiones ni listas.")
     if info.get("has_drm") or info.get("availability") in ("private", "premium_only", "subscriber_only", "needs_auth"):
@@ -64,20 +81,20 @@ def select(info):
         short = min(w,h) if w and h else 0
         return (bool(short), short, max(w,h), f.get("tbr") or 0)
     if combined:
-        v = max(combined, key=rank)
+        v = choose_quality(combined, quality, rank)
         a = None
     elif progressive:
-        v = max(progressive, key=portrait_rank)
+        v = choose_quality(progressive, quality, portrait_rank)
         a = None
         fallback = True
     elif silent:
-        v = max(silent, key=rank)
+        v = choose_quality(silent, quality, rank)
         a = max(separate, key=lambda f: f.get("abr") or f.get("tbr") or 0) if separate else None
         if not a and any(f.get("acodec") not in (None, "none") for f in formats):
             raise ValueError("El audio disponible no es AAC directo compatible.")
     else:
         raise ValueError("No hay MP4 directo compatible. Formatos detectados: " + describe_formats(formats))
-    return {"video": v["url"], "audio": a["url"] if a else "", "height": v.get("height") or 0,
+    return {"video": v["url"], "audio": a["url"] if a else "", "height": v.get("height") or 0, "width": v.get("width") or 0,
             "has_audio": bool(a or audio(v)), "duration": duration, "verify_tracks": fallback or max(v.get("width") or 0,v.get("height") or 0)>1920}
 
 ALLOWED_EXTRACTORS = ["(?i)youtube", "(?i)instagram", "(?i)tiktok",
@@ -102,7 +119,7 @@ def select_audio(info):
         raise ValueError("No hay una pista AAC/MP4 pública compatible.")
     return {"url": chosen["url"], "audio_only": chosen.get("vcodec") == "none"}
 
-def resolve(url, audio_only=False):
+def resolve(url, audio_only=False, quality="balanced"):
     import yt_dlp
     # No accounts, cookies imported from browsers, proxy, DRM, or external JS.
     options = {"quiet": True, "no_warnings": True, "noplaylist": True,
@@ -120,4 +137,5 @@ def resolve(url, audio_only=False):
             raise
         if not info:
             raise ValueError("No se pudo analizar el video.")
-        return json.dumps(select_audio(info) if audio_only else select(info))
+        return json.dumps(select_audio(info) if audio_only else select(info, quality))
+

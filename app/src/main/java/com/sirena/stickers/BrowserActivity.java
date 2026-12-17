@@ -247,9 +247,10 @@ public final class BrowserActivity extends Activity {
     void askImport(String url,boolean advanced,boolean allowPage,boolean videoOnly,int start,String referer){askRange(url,advanced,allowPage,videoOnly,0,start,referer);}
     void askRange(String url,boolean advanced,boolean allowPage,boolean videoOnly,int first,int start,String referer){
         if(busy||!BrowserLinks.https(url))return;
-        new BrandDialog(this).setTitle(audioMode?"Obtener solo audio":"Importar al editor")
-            .setMessage((start>0?"Tramo: "+timeLabel(first)+" – "+timeLabel(start)+".\n\n":"")+"Usá contenido propio o cuya descarga esté autorizada. No se importan cookies, cuentas ni contenido protegido.")
-            .setNegativeButton("Cancelar",null).setPositiveButton("Importar",(d,w)->download(url,advanced,allowPage,videoOnly,first,start,referer)).show();
+        BrandDialog builder=new BrandDialog(this);builder.setTitle(audioMode?"Obtener solo audio":"Importar al editor")
+            .setMessage((start>0?"Tramo: "+timeLabel(first)+" – "+timeLabel(start)+".\n\n":"")+"Usá contenido propio o cuya descarga esté autorizada. No se importan cookies, cuentas ni contenido protegido."+(advanced&&!audioMode?"\n\nCalidad: "+DownloadQuality.label(this):""))
+            .setNegativeButton("Cancelar",null).setPositiveButton("Importar",(d,w)->download(url,advanced,allowPage,videoOnly,first,start,referer));
+        if(advanced&&!audioMode)builder.setNeutralButton("Calidad",(d,w)->DownloadQuality.choose(this,()->askRange(url,advanced,allowPage,videoOnly,first,start,referer)));builder.show();
     }
     void pauseWebMedia(){
         if(web!=null)web.evaluateJavascript("document.querySelectorAll('video,audio').forEach(m=>m.pause());",null);
@@ -257,7 +258,7 @@ public final class BrowserActivity extends Activity {
     void download(String url,boolean advanced,boolean allowPage,boolean videoOnly,int first,int start,String referer){
         if(busy)return;busy=true;updateButtons();pauseWebMedia();AtomicBoolean stop=new AtomicBoolean(false);cancel=stop;
         ProgressDialog dialog=new BrandDialog.Progress(this);progress=dialog;dialog.setMessage("Analizando contenido…");dialog.setCancelable(false);
-        dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Cancelar",(d,w)->stop.set(true));dialog.show();
+        dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Cancelar",(d,w)->stop.set(true));dialog.show();final long began=android.os.SystemClock.elapsedRealtime();
         io.execute(()->{
             File file=null;LinkImport.Result result=null;String error=null;int low=first,high=start;boolean cropped=false;
             try{
@@ -277,7 +278,7 @@ public final class BrowserActivity extends Activity {
                 if(isDestroyed()||isFinishing()){if(output!=null)output.delete();return;}
                 dialog.dismiss();progress=null;cancel=null;busy=false;updateButtons();
                 if(stop.get()){if(output!=null)output.delete();return;}
-                if(output!=null){if(!audioMode&&rangeEnd>rangeStart&&!trimmed)Toast.makeText(this,"La fuente completa se conserva; el editor solo muestra el tramo elegido.",Toast.LENGTH_LONG).show();markedStart=-1;markedMedia="";updateButtons();pauseWebMedia();if(audioMode){setResult(RESULT_OK,new Intent().putExtra("audio_id",output.getName()).putExtra("range_start_ms",rangeStart).putExtra("end_position_ms",rangeEnd));finish();}else startActivity(new Intent(this,EditorActivity.class).putExtra("download_id",output.getName()).putExtra("range_start_ms",rangeStart).putExtra("end_position_ms",rangeEnd).putExtra("range_cropped",trimmed));return;}
+                if(output!=null){if(!audioMode&&!(rangeEnd>rangeStart&&!trimmed))Toast.makeText(this,"Importado en "+PerfTime.seconds(began),Toast.LENGTH_SHORT).show();if(!audioMode&&rangeEnd>rangeStart&&!trimmed)Toast.makeText(this,"La fuente completa se conserva; el editor solo muestra el tramo elegido.",Toast.LENGTH_LONG).show();markedStart=-1;markedMedia="";updateButtons();pauseWebMedia();if(audioMode){setResult(RESULT_OK,new Intent().putExtra("audio_id",output.getName()).putExtra("range_start_ms",rangeStart).putExtra("end_position_ms",rangeEnd));finish();}else startActivity(new Intent(this,EditorActivity.class).putExtra("download_id",output.getName()).putExtra("range_start_ms",rangeStart).putExtra("end_position_ms",rangeEnd).putExtra("range_cropped",trimmed));return;}
                 if(found!=null&&!found.candidates().isEmpty()){
                     String[] items=new String[found.candidates().size()];for(int i=0;i<items.length;i++)items[i]=found.candidates().get(i).label();
                     new BrandDialog(this).setTitle("Archivos encontrados").setItems(items,(d,i)->{

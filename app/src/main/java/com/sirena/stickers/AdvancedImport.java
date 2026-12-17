@@ -42,16 +42,16 @@ final class AdvancedImport {
     static void canceled(AtomicBoolean stop)throws IOException{if(stop.get())throw new IOException("Importación cancelada");}
     static File get(Context c,String raw,AtomicBoolean stop,Status status)throws Exception{
         if(!supported(raw))throw new IOException("El extractor experimental admite enlaces de plataformas conocidas. Para otras páginas usá el capturador clásico.");
-        LinkImport.check(raw);canceled(stop);status.update("Comprobando enlace…");raw=normalizeInstagram(raw,stop);LinkImport.check(raw);canceled(stop);status.update("Analizando el video…");
+        LinkImport.check(raw);canceled(stop);status.update("Comprobando enlace…");raw=normalizeInstagram(raw,stop);LinkImport.check(raw);canceled(stop);status.update("Analizando formatos · "+DownloadQuality.label(c)+"…");
         synchronized(AdvancedImport.class){if(!Python.isStarted())Python.start(new AndroidPlatform(c.getApplicationContext()));}
-        JSONObject info=new JSONObject(Python.getInstance().getModule("y0extract").callAttr("resolve",raw).toString());
+        JSONObject info=new JSONObject(Python.getInstance().getModule("y0extract").callAttr("resolve",raw,false,DownloadQuality.mode(c)).toString());
         canceled(stop);
         String id=UUID.randomUUID().toString().replace("-","");
         File v=new File(LinkImport.root(c),id+".video.tmp"),a=new File(LinkImport.root(c),id+".audio.tmp"),out=new File(LinkImport.root(c),id+".mp4");
         boolean ok=false;
         try{
-            int h=info.optInt("height",0);status.update(h>0?"Descargando video · altura "+h+" px…":"Descargando video…");
-            copy(info.getString("video"),raw,v,stop,status,"Descargando video");
+            int h=info.optInt("height",0),w=info.optInt("width",0);String phase="Descargando video"+(w>0&&h>0?" · "+w+" × "+h:h>0?" · altura "+h+" px":"");status.update(phase+"…");
+            copy(info.getString("video"),raw,v,stop,status,phase);
             String audio=info.optString("audio","");
             if(!audio.isEmpty()){
                 status.update("Descargando pista de audio…");
@@ -125,3 +125,4 @@ final class AdvancedImport {
         }
     }
 }
+

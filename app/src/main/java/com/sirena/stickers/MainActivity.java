@@ -354,9 +354,9 @@ public class MainActivity extends Activity {
         if(busy)return;
         String url=LinkImport.extract(initial==null?"":initial);
         if(!url.isEmpty()){linkInput(url);return;}
-        new BrandDialog(this).setTitle("Desde Internet").setItems(new String[]{"Abrir navegador","Pegar enlace"},(d,i)->{
+        new BrandDialog(this).setTitle("Desde Internet").setItems(new String[]{"Abrir navegador","Pegar enlace","Calidad de descarga: "+DownloadQuality.label(this)},(d,i)->{
             if(i==0)startActivity(new Intent(this,BrowserActivity.class));
-            else linkInput("");
+            else if(i==1)linkInput("");else DownloadQuality.choose(this,()->linkDialog(""));
         }).setNegativeButton("Cancelar",null).show();
     }
     void linkInput(String initial){
@@ -366,7 +366,7 @@ public class MainActivity extends Activity {
         link.setText(LinkImport.extract(initial));box.addView(link);
         Button paste=button("Pegar enlace",v->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null&&cm.hasPrimaryClip()){ClipData clip=cm.getPrimaryClip();if(clip!=null&&clip.getItemCount()>0){CharSequence txt=clip.getItemAt(0).coerceToText(this);link.setText(LinkImport.extract(txt==null?"":txt.toString()));}}});
         space(box,8);box.addView(paste,new LinearLayout.LayoutParams(-1,dp(46)));space(box,8);
-        box.addView(text("Importá contenido público que tengas permiso de utilizar.",13,MUTED,false));
+        Button quality=button("Calidad: "+DownloadQuality.label(this),null);quality.setOnClickListener(v->DownloadQuality.choose(this,()->quality.setText("Calidad: "+DownloadQuality.label(this))));box.addView(quality,new LinearLayout.LayoutParams(-1,dp(46)));space(box,8);box.addView(text("Importá contenido público que tengas permiso de utilizar.",13,MUTED,false));
         new BrandDialog(this).setTitle("Pegar enlace").setView(box).setNegativeButton("Cancelar",null).setNeutralButton("Navegador",(d,w)->startActivity(new Intent(this,BrowserActivity.class).putExtra("browser_url",LinkImport.extract(link.getText().toString())))).setPositiveButton("Importar",(d,w)->{String url=LinkImport.extract(link.getText().toString());if(AdvancedImport.supported(url)&&!BrowserLinks.directVideo(url))confirmAdvanced(url);else importLink(url,true,false);}).show();
     }
     void confirmAdvanced(String value){
@@ -378,11 +378,12 @@ public class MainActivity extends Activity {
         java.util.concurrent.atomic.AtomicBoolean stop=new java.util.concurrent.atomic.AtomicBoolean(false);
         ProgressDialog progress=new BrandDialog.Progress(this);progress.setMessage("Preparando extractor local…");progress.setCancelable(false);
         progress.setButton(DialogInterface.BUTTON_NEGATIVE,"Cancelar",(d,w)->{stop.set(true);});progress.show();
+        final long began=android.os.SystemClock.elapsedRealtime();
         io.execute(()->{File result=null;String error=null;try{result=AdvancedImport.get(this,url,stop,t->runOnUiThread(()->{if(!isDestroyed()&&!stop.get())progress.setMessage(t);}));}catch(Exception|LinkageError ex){error=ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage();}
             final File file=result;final String detail=error;
             runOnUiThread(()->{if(isDestroyed()){if(file!=null)file.delete();return;}progress.dismiss();busy=false;render();
                 if(stop.get()){if(file!=null)file.delete();message("Importación cancelada.");return;}
-                if(file!=null){startActivity(new Intent(this,EditorActivity.class).putExtra("download_id",file.getName()));return;}
+                if(file!=null){Toast.makeText(this,"Importado en "+PerfTime.seconds(began),Toast.LENGTH_SHORT).show();startActivity(new Intent(this,EditorActivity.class).putExtra("download_id",file.getName()));return;}
                 String safe=detail==null?"No se pudo obtener el video":detail.replaceAll("https?://[^\\s]+","[enlace]").trim();if(safe.length()>1200)safe=safe.substring(0,1200);
                 final String report=safe;
                 new BrandDialog(this).setTitle("No se pudo importar el video").setMessage(report).setNegativeButton("Cerrar",null).setNeutralButton("Copiar error",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Error extractor",report));}).setPositiveButton("Probar otra forma",(d,w)->importLink(url,true,false)).show();

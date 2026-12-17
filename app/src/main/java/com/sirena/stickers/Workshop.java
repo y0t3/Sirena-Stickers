@@ -32,7 +32,7 @@ final class Workshop {
     static byte[] vp8x(int flags,int w,int h){
         ByteArrayOutputStream b=new ByteArrayOutputStream();b.write(flags);number(b,0,3);number(b,w-1,3);number(b,h-1,3);return chunk("VP8X",b.toByteArray());
     }
-    static void release(Clip c){if(c!=null)for(Frame f:c.frames())f.image().recycle();}
+    static void release(Clip c){if(c!=null)for(Frame f:c.frames())if(!f.image().isRecycled())f.image().recycle();}
     static Bitmap fit(Bitmap source,int max){
         float scale=Math.min(1f,max/(float)Math.max(source.getWidth(),source.getHeight()));
         if(scale==1)return source;
@@ -153,7 +153,19 @@ final class Workshop {
     }
     static byte[] encode(List<Frame> frames)throws Exception{
         int duration=0;for(Frame f:frames)duration+=f.ms();if(duration>10000)throw new IOException("Máximo 10 segundos por sticker");
-        for(int q:new int[]{85,72,60,48,36,24,12}){
+        int[] qualities={85,72,60,48,36,24,12};
+        for(int j=0;j<qualities.length;j++){
+            int q=qualities[j];
+            // Probe evenly spaced frames instead of repeatedly encoding the entire clip.
+            // The lowest quality is always attempted; the actual WebP is still validated.
+            if(frames.size()>=12&&j<qualities.length-1){
+                long sample=0;int samples=5;
+                for(int k=0;k<samples;k++){
+                    Frame f=frames.get(k*(frames.size()-1)/(samples-1));
+                    sample+=payload(still(f.image(),q)).length+24L;
+                }
+                if(sample*frames.size()/samples>PackStore.MAX_ANIM*1.35)continue;
+            }
             byte[] b=frames.size()==1?still(frames.get(0).image(),q):animation(frames,q);
             if(b!=null&&b.length<=(frames.size()==1?PackStore.MAX_STATIC:PackStore.MAX_ANIM)){PackStore.validate(b);return b;}
         }
@@ -176,22 +188,56 @@ final class Workshop {
         return convert(c,uri,startMs,durationMs,green,text,edit,cues,mask,maskScope,maskCue,cutMode,progress,Collections.emptyList());
     }
     static byte[] convert(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit,List<Timeline.Cue> cues,Timeline.Mask mask,int maskScope,int maskCue,MotionCutout.Mode cutMode,java.util.function.BiConsumer<Integer,Integer> progress,List<LayerStack.Layer> layers)throws Exception{
+        List<Frame> rendered=render(c,uri,startMs,durationMs,green,text,edit,cues,mask,maskScope,maskCue,cutMode,progress,layers,null,null);
+        try{return encodeAdaptive(rendered,cues);}
+        finally{for(Frame f:rendered)f.image().recycle();}
+    }
+    static Clip decode(Context c,Uri uri,int startMs,int durationMs)throws Exception{
         String mime=mime(c,uri);byte[] head;
         try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("No se pudo abrir el archivo");head=new byte[12];int len=0,n;while(len<head.length&&(n=in.read(head,len,head.length-len))>0)len+=n;}
-        Clip clip=null;List<Frame> normalized=null;
-        try{
             if(tag(head,0,"RIFF")&&tag(head,8,"WEBP")||tag(head,0,"GIF8")){
                 byte[] b;try(InputStream in=c.getContentResolver().openInputStream(uri)){b=PackStore.read(in,20*1024*1024);}
-                if(tag(head,0,"GIF8"))clip=gif(b,startMs,durationMs);else clip=webp(b,startMs,durationMs);
+                if(tag(head,0,"GIF8"))return gif(b,startMs,durationMs);else return webp(b,startMs,durationMs);
             }else if(mime!=null&&mime.startsWith("image/")){
                 Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.getContentResolver(),uri),(d,info,src)->{d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int w=info.getSize().getWidth(),h=info.getSize().getHeight();float q=Math.min(1f,SIZE/(float)Math.max(w,h));d.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(h*q)));});
-                clip=new Clip(Collections.singletonList(new Frame(b,100)),b.getWidth(),b.getHeight());
-            }else clip=video(c,uri,startMs,durationMs);
-            if(edit.visual()!=null){
-                try(MotionCutout cutout=cutMode==MotionCutout.Mode.NONE?null:new MotionCutout(cutMode)){
-                    normalized=VisualLayout.render(clip,green,edit.visual(),cutout,progress,LayerStack.anyVisible(layers));
+                return new Clip(Collections.singletonList(new Frame(b,100)),b.getWidth(),b.getHeight());
+            }else return video(c,uri,startMs,durationMs);
+    }
+    static Clip separated(Clip source,MotionCutout.Mode mode,java.util.function.BiConsumer<Integer,Integer> progress)throws Exception{
+        ArrayList<Frame> out=new ArrayList<>();
+        try(MotionCutout engine=new MotionCutout(mode)){
+            int count=source.frames().size();
+            for(Frame frame:source.frames()){
+                Bitmap fg=engine.cut(frame.image());out.add(new Frame(fg,frame.ms()));
+                // This source is exclusively owned here; free each decoded frame as we go.
+                frame.image().recycle();
+                if(progress!=null)progress.accept(out.size(),count);
+            }
+            return new Clip(out,source.width(),source.height());
+        }catch(Exception|OutOfMemoryError e){for(Frame f:out)f.image().recycle();throw e;}
+    }
+    static List<Frame> render(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit,List<Timeline.Cue> cues,Timeline.Mask mask,int maskScope,int maskCue,MotionCutout.Mode cutMode,java.util.function.BiConsumer<Integer,Integer> progress,List<LayerStack.Layer> layers,FrameCache cache,java.util.function.Consumer<String> stage)throws Exception{
+        Clip clip=null;List<Frame> normalized=null;boolean borrowed=false,success=false;
+        try{
+            boolean canCache=cache!=null&&edit.visual()!=null&&(edit.visual().photo()==null||cutMode==MotionCutout.Mode.NONE);
+            FrameCache.Key key=new FrameCache.Key(uri,startMs,durationMs,cutMode);
+            if(canCache){clip=cache.get(key);borrowed=clip!=null;}
+            if(clip!=null){if(stage!=null)stage.accept("Reutilizando "+(cutMode==MotionCutout.Mode.NONE?"fotogramas":"fondo separado")+"…");}
+            else{
+                if(stage!=null)stage.accept("Leyendo fotogramas del original…");
+                clip=decode(c,uri,startMs,durationMs);
+                if(canCache&&cutMode!=MotionCutout.Mode.NONE){
+                    Clip raw=clip;clip=separated(raw,cutMode,progress);release(raw);
                 }
-            }else{clip=crop(clip,edit);normalized=normalize(clip,green);}release(clip);clip=null;
+                if(canCache)borrowed=cache.put(key,clip);
+            }
+            if(stage!=null)stage.accept("Componiendo imagen, texto y capas…");
+            if(edit.visual()!=null){
+                try(MotionCutout cutout=cutMode==MotionCutout.Mode.NONE||canCache?null:new MotionCutout(cutMode)){
+                    normalized=VisualLayout.render(clip,green,edit.visual(),cutout,canCache?null:progress,LayerStack.anyVisible(layers));
+                }
+            }else{clip=crop(clip,edit);normalized=normalize(clip,green);}
+            if(!borrowed)release(clip);clip=null;
             if(normalized.size()==1&&edit.motion()!=0){List<Frame> old=normalized;normalized=animateStill(old.get(0).image(),edit.motion());for(Frame frame:old)frame.image().recycle();}
             if(normalized.size()>1&&edit.speed()!=1){ArrayList<Frame> timed=new ArrayList<>();int elapsed=0;for(Frame frame:normalized){timed.add(new Frame(frame.image(),ClipTiming.scaledFrame(elapsed,frame.ms(),edit.speed())));elapsed+=frame.ms();}normalized=timed;}
             if(cues.isEmpty()){
@@ -199,9 +245,10 @@ final class Workshop {
                 if(text!=null&&!text.phrase().trim().isEmpty())StickerText.apply(normalized,text);
             }else normalized=Timeline.apply(normalized,cues,mask,maskScope,maskCue);
             normalized=LayerStack.compose(normalized,layers);
-            return encodeAdaptive(normalized,cues);
-        }finally{release(clip);if(normalized!=null)for(Frame f:normalized)f.image().recycle();}
+            success=true;return normalized;
+        }finally{if(!borrowed)release(clip);if(!success&&normalized!=null)for(Frame f:normalized)f.image().recycle();}
     }
+    static int duration(List<Frame> frames){int ms=0;for(Frame f:frames)ms+=f.ms();return ms;}
     static Clip crop(Clip source,Edit edit){
         if(!edit.square()&&edit.zoom()<=1)return source;
         ArrayList<Frame> frames=new ArrayList<>();

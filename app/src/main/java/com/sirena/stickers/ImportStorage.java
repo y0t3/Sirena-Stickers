@@ -18,7 +18,7 @@ final class ImportStorage {
     }
     static void transfer(InputStream in,File dest,long expected,AtomicBoolean stop,Consumer<String> status,String phase)throws IOException{
         check(dest.getParentFile(),Math.max(0,expected));
-        long count=0,lastCheck=0,lastUpdate=0;
+        long count=0,lastCheck=0,lastUpdate=0,began=System.nanoTime();
         status.accept(progress(phase,0,expected));
         try(OutputStream out=new FileOutputStream(dest)){
             byte[] buf=new byte[65536];int n;
@@ -27,7 +27,7 @@ final class ImportStorage {
                 if(count-lastCheck>=4L*1024*1024){check(dest.getParentFile(),Math.max(0,expected-count));lastCheck=count;}
                 out.write(buf,0,n);count+=n;
                 long now=System.nanoTime();
-                if(now-lastUpdate>=350000000L){status.accept(progress(phase,count,expected));lastUpdate=now;}
+                if(now-lastUpdate>=350000000L){status.accept(progress(phase,count,expected)+String.format(Locale.ROOT," · %.1f MB/s",count/1048576.0/Math.max(.1,(now-began)/1e9)));lastUpdate=now;}
             }
         }
         if(stop.get())throw new IOException("Importación cancelada");
@@ -35,3 +35,4 @@ final class ImportStorage {
         status.accept(progress(phase,count,expected));
     }
 }
+

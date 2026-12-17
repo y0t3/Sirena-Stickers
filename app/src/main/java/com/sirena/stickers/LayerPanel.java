@@ -72,7 +72,7 @@ final class LayerPanel {
         String guessed=type==null?java.net.URLConnection.guessContentTypeFromName(name):type;importMedia(uri,name,guessed!=null&&guessed.startsWith("video/"));
     }
     void startBusy(){a.working=true;a.preview.setEnabled(false);a.save.setEnabled(false);a.pauseSource();a.clipPlayer.stop();a.stopSound();}
-    void finishBusy(){a.working=false;a.preview.setEnabled(a.ready);a.save.setEnabled(a.result!=null);}
+    void finishBusy(){a.working=false;a.preview.setEnabled(a.ready);a.save.setEnabled(a.hasPreview());}
     void importMedia(Uri uri,String title,boolean video){
         if(!idle()||layers.size()>=LayerStack.MAX_LAYERS||LayerStack.mediaCount(layers)>=LayerStack.MAX_MEDIA_LAYERS)return;
         startBusy();BrandDialog.Progress progress=new BrandDialog.Progress(a);progress.setMessage("Preparando capa…");progress.setCancelable(false);progress.show();
