@@ -6,7 +6,8 @@ import java.io.IOException;
 
 final class TextSticker {
     static final int SIZE=512;
-    static final String[] EFFECTS={"Estático","Pop","Rebote","Pulso","Vibración","Entrada lateral","Brillo"};
+    static final String[] EFFECTS=StickerMotion.NAMES;
+    static final String[] LEGACY={"Estático","Pop","Rebote","Pulso","Vibración","Entrada lateral","Brillo"};
     record Options(String phrase,int palette,int position,int size,int effect,int duration,int font,boolean border,boolean depth,boolean shadow,int background){}
     static String[] wrap(String s,Paint p,float limit){
         ArrayList<String> lines=new ArrayList<>();
@@ -60,13 +61,20 @@ final class TextSticker {
         }
         return b;
     }
-    static byte[] create(Options o)throws Exception{
+    static byte[] create(Options o)throws Exception{List<Workshop.Frame> frames=render(o);try{return Workshop.encodeAdaptive(frames);}finally{for(Workshop.Frame f:frames)f.image().recycle();}}
+    static List<Workshop.Frame> render(Options o)throws Exception{
         Bitmap base=base(o);ArrayList<Workshop.Frame> frames=new ArrayList<>();
         try{
             Rect box=Workshop.bounds(base);if(box.isEmpty())throw new IOException("No quedó texto visible");
             box.inset(-2,-2);box.intersect(0,0,SIZE,SIZE);
-            int duration=Math.max(1000,Math.min(3000,o.duration()));
-            int count=o.effect()==0?1:duration/100;
+            int duration=Math.max(1000,Math.min(9800,o.duration()));
+            if(o.effect()>=StickerMotion.FIRST){
+                float margin=48;float scale=Math.min(1f,Math.min((SIZE-2*margin)/box.width(),(SIZE-2*margin)/box.height()));
+                float w=box.width()*scale,h=box.height()*scale,y=o.position()==0?margin+h/2:o.position()==2?SIZE-margin-h/2:SIZE/2f;
+                RectF dest=new RectF(256-w/2,y-h/2,256+w/2,y+h/2);
+                return StickerMotion.render(base,box,dest,o.effect(),duration);
+            }
+            int count=o.effect()==0?1:Math.min(60,duration/100);
             Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
             float motionMargin=(o.effect()==2||o.effect()==4||o.effect()==5)?38:12;
             float maxDim=SIZE-motionMargin*2;
@@ -91,9 +99,10 @@ final class TextSticker {
                     shine.setShader(new LinearGradient(x-75,0,x+75,0,new int[]{0x00ffffff,0x9affffff,0x00ffffff},null,Shader.TileMode.CLAMP));
                     shine.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));canvas.drawRect(0,0,SIZE,SIZE,shine);
                 }
-                frames.add(new Workshop.Frame(out,100));
+                frames.add(new Workshop.Frame(out,count==1?100:duration*(i+1)/count-duration*i/count));
             }
-            return Workshop.encode(frames);
-        }finally{base.recycle();for(Workshop.Frame frame:frames)frame.image().recycle();}
+            return frames;
+        }catch(Exception|OutOfMemoryError e){for(Workshop.Frame frame:frames)frame.image().recycle();throw e;}
+        finally{base.recycle();}
     }
 }

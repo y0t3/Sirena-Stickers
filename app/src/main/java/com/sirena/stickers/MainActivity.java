@@ -215,7 +215,7 @@ public class MainActivity extends Activity {
                 LinearLayout row=new LinearLayout(this);
                 for(int j=0;j<columns;j++){
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(expanded?88:68),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));
-                    if(i+j<count){File f=new File(PackStore.dir(this,p.id()),String.format(Locale.ROOT,"%02d.webp",i+j+1));row.addView(StickerGallery.thumbnail(this,f),lp);}
+                    if(i+j<count){File f=PackStore.imageFile(this,p,i+j+1);row.addView(StickerGallery.thumbnail(this,f),lp);}
                     else row.addView(new View(this),lp);
                 }thumbs.addView(row);
             }
@@ -226,9 +226,56 @@ public class MainActivity extends Activity {
         space(card,10);LinearLayout actions=new LinearLayout(this);
         Button addButton=button("Añadir / actualizar",v->add(p));Brand.action(addButton,Brand.CYAN,Brand.INK);addButton.setEnabled(!busy);actions.addView(addButton,new LinearLayout.LayoutParams(0,dp(48),1));
         Button more=button("⋯",v->packMenu(p,sounds));Brand.action(more,Brand.INK,WHITE);more.setContentDescription("Más opciones del pack "+p.name());more.setEnabled(!busy);LinearLayout.LayoutParams moreLp=new LinearLayout.LayoutParams(dp(52),dp(48));moreLp.setMarginStart(dp(6));actions.addView(more,moreLp);card.addView(actions);space(card,6);
+        Button editContents=button("Editar contenido",v->editPackContents(p));Brand.chip(editContents,false);editContents.setEnabled(!busy);card.addView(editContents,ToolSections.spaced(this,0,6));
         TextView status=text("Comprobando WhatsApp…",12,MUTED,false);card.addView(status);
         io.execute(()->{String result=statusText(p);runOnUiThread(()->{if(!isDestroyed()){status.setText(result);if(result.startsWith("Añadido"))addButton.setText("Actualizar / añadir");}});});
         content.addView(card);space(content,12);
+    }
+    void editPackContents(PackStore.Pack pack){
+        if(busy)return;
+        Set<Integer> selected=new LinkedHashSet<>();
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(12),0,dp(12),dp(4));
+        box.addView(text("Tocá los stickers que querés quitar. Mantené presionado para verlos.",14,MUTED,false));
+        TextView info=text("0 seleccionados · quedan "+pack.count(),14,Brand.CYAN,true);box.addView(info,ToolSections.spaced(this,8,8));
+        ScrollView sc=new ScrollView(this);LinearLayout grid=new LinearLayout(this);grid.setOrientation(LinearLayout.VERTICAL);sc.addView(grid);box.addView(sc,new LinearLayout.LayoutParams(-1,dp(Math.max(150,Math.min(360,getResources().getConfiguration().screenHeightDp-300)))));
+        for(int i=1;i<=pack.count();i+=3){
+            LinearLayout row=new LinearLayout(this);
+            for(int j=0;j<3;j++){
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));
+                final int position=i+j;if(position>pack.count()){row.addView(new View(this),lp);continue;}
+                int slot=pack.slot(position);File file=PackStore.imageFile(this,pack,position);
+                LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);tile.setPadding(dp(5),dp(5),dp(5),dp(5));tile.setBackground(Brand.outline(this,CARD,0xff513768,12));
+                ImageView thumb=StickerGallery.thumbnail(this,file);tile.addView(thumb,new LinearLayout.LayoutParams(-1,dp(86)));
+                TextView check=text("Quitar",12,MUTED,true);check.setGravity(Gravity.CENTER);tile.addView(check,new LinearLayout.LayoutParams(-1,dp(28)));
+                tile.setContentDescription("Sticker "+position+", conservar");tile.setOnClickListener(v->{
+                    boolean marked=selected.add(slot);if(!marked)selected.remove(slot);
+                    tile.setBackground(Brand.outline(this,CARD,marked?Brand.PINK:0xff513768,12));thumb.setAlpha(marked?.48f:1);check.setText(marked?"✓ Quitar":"Quitar");check.setTextColor(marked?Brand.PINK:MUTED);
+                    tile.setContentDescription("Sticker "+position+(marked?", marcado para quitar":", conservar"));info.setText(selected.size()+" seleccionados · quedan "+(pack.count()-selected.size()));
+                });
+                tile.setOnLongClickListener(v->{previewPackSticker(file);return true;});row.addView(tile,lp);
+            }
+            grid.addView(row);
+        }
+        AlertDialog picker=new BrandDialog(this).setTitle("Editar "+pack.name()).setView(box).setNegativeButton("Cancelar",null).setPositiveButton("Quitar seleccionados",null).show();
+        picker.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(selected.isEmpty()){info.setText("Seleccioná al menos un sticker.");return;}
+            int remains=pack.count()-selected.size();if(remains==0){info.setText("Dejá al menos uno o usá Eliminar pack.");return;}
+            Set<Integer> remove=new LinkedHashSet<>(selected);
+            new BrandDialog(this).setTitle("¿Quitar "+remove.size()+" sticker"+(remove.size()==1?"":"s")+"?").setMessage("Se quitan solo de este pack. Mis stickers y los otros packs no cambian."+(remains<3?"\n\nQuedarán "+remains+". WhatsApp puede exigir al menos 3 para actualizar.":"")).setNegativeButton("Cancelar",null).setPositiveButton("Quitar",(d,w)->{
+                picker.dismiss();busy=true;render();io.execute(()->{try{
+                    PackStore.Pack updated=PackStore.removeSelected(this,pack,remove);runOnUiThread(()->{if(isDestroyed())return;busy=false;page=2;render();new BrandDialog(this).setTitle("Pack actualizado").setMessage(updated.name()+" · "+updated.count()+" stickers. Conserva su identidad. "+(updated.count()<3?"Agregá más si WhatsApp no acepta la actualización.":"Podés actualizarlo en WhatsApp.")).setNegativeButton("Después",null).setPositiveButton("Actualizar en WhatsApp",(a,c)->add(updated)).show();});
+                }catch(Exception ex){finishTask(ex.getMessage());}});
+            }).show();
+        });
+    }
+    void previewPackSticker(File file){
+        try{
+            android.graphics.drawable.Drawable picture=android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(file));
+            ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setBackground(new StickerGallery.Checker(this));image.setImageDrawable(picture);
+            LinearLayout holder=new LinearLayout(this);holder.setPadding(dp(12),dp(6),dp(12),dp(6));holder.addView(image,new LinearLayout.LayoutParams(-1,dp(260)));
+            AlertDialog d=new BrandDialog(this).setTitle("Vista del sticker").setView(holder).setPositiveButton("Cerrar",null).show();
+            if(picture instanceof android.graphics.drawable.AnimatedImageDrawable a){a.setRepeatCount(android.graphics.drawable.AnimatedImageDrawable.REPEAT_INFINITE);a.start();d.setOnDismissListener(x->a.stop());}
+        }catch(Exception ex){message("No se pudo mostrar el sticker.");}
     }
     void advancedPack(PackStore.Pack p,int sounds){
         ArrayList<String> labels=new ArrayList<>();ArrayList<Runnable> actions=new ArrayList<>();
@@ -237,7 +284,7 @@ public class MainActivity extends Activity {
     }
     void packMenu(PackStore.Pack p,int sounds){
         ArrayList<String> labels=new ArrayList<>();ArrayList<Runnable> actions=new ArrayList<>();
-        labels.add("Cambiar nombre");actions.add(()->renamePack(p));labels.add("Guardar respaldo ZIP");actions.add(()->exportPack(p));if(sounds>0){labels.add("Opciones avanzadas");actions.add(()->advancedPack(p,sounds));}
+        labels.add("Editar contenido");actions.add(()->editPackContents(p));labels.add("Cambiar nombre");actions.add(()->renamePack(p));labels.add("Guardar respaldo ZIP");actions.add(()->exportPack(p));if(sounds>0){labels.add("Opciones avanzadas");actions.add(()->advancedPack(p,sounds));}
         labels.add("Eliminar pack");actions.add(()->checkDelete(p));new BrandDialog(this).setTitle(p.name()).setItems(labels.toArray(new String[0]),(d,i)->actions.get(i).run()).setNegativeButton("Cerrar",null).show();
     }
     String statusText(PackStore.Pack p){
@@ -435,7 +482,7 @@ public class MainActivity extends Activity {
     }
     void addTo(PackStore.Pack p,String pkg){
         if(busy)return;busy=true;render();io.execute(()->{
-            try{for(int i=1;i<=p.count();i++)StickerSound.validate(PackStore.sound(this,p.id(),i));}
+            try{for(int i=1;i<=p.count();i++)StickerSound.validate(PackStore.sound(this,p,i));}
             catch(Exception e){finishTask("Audio inválido: "+e.getMessage());return;}
             runOnUiThread(()->{busy=false;if(isDestroyed())return;render();pendingWhatsApp=pkg;pendingPack=p.id();pendingSounds=PackStore.soundCount(this,p);StickerProvider.beginTrace(p.id());
                 Intent in=new Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").setPackage(pkg);in.putExtra("sticker_pack_id",p.id());in.putExtra("sticker_pack_authority",PackStore.AUTH);in.putExtra("sticker_pack_name",p.name());

@@ -11,15 +11,28 @@ import java.util.zip.*;
 final class PackStore {
     static final String AUTH="com.sirena.stickers.stickercontentprovider";
     static final int MAX_ANIM=500*1024, MAX_STATIC=100*1024;
-    record Pack(String id,String name,boolean animated,int count,long version) {Pack(String id,String name,boolean animated,int count){this(id,name,animated,count,1);}}
+    record Pack(String id,String name,boolean animated,int count,long version,List<Integer> slots,int nextSlot) {
+        Pack(String id,String name,boolean animated,int count){this(id,name,animated,count,1,legacySlots(count),count+1);}
+        Pack(String id,String name,boolean animated,int count,long version){this(id,name,animated,count,version,legacySlots(count),count+1);}
+        int slot(int position){return slots.get(position-1);}
+    }
+    private static List<Integer> legacySlots(int count){try{return PackSlots.legacy(count);}catch(IOException ex){throw new IllegalArgumentException(ex);}}
+    static String imageName(Pack p,int position){return PackSlots.image(p.slot(position));}
+    static String audioName(Pack p,int position){return PackSlots.audio(p.slot(position));}
+    static File imageFile(Context c,Pack p,int position){return new File(dir(c,p.id()),imageName(p,position));}
+    static JSONArray slotJson(List<Integer> slots){JSONArray arr=new JSONArray();for(int slot:slots)arr.put(slot);return arr;}
     static File root(Context c){ File f=new File(c.getFilesDir(),"packs"); f.mkdirs(); return f; }
     static File dir(Context c,String id){ if(!id.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("Pack inválido"); return new File(root(c),id); }
-    static List<Pack> list(Context c){
+    static synchronized List<Pack> list(Context c){
         ArrayList<Pack> result=new ArrayList<>(); File[] dirs=root(c).listFiles();
         if(dirs!=null) for(File d:dirs) try{
             if(!d.getName().matches("[a-f0-9]{32}")) continue;
             JSONObject j=new JSONObject(new String(java.nio.file.Files.readAllBytes(new File(d,"pack.json").toPath()),java.nio.charset.StandardCharsets.UTF_8));
-            result.add(new Pack(d.getName(),j.getString("name"),j.getBoolean("animated"),j.getInt("count"),Math.max(1,j.optLong("image_data_version",1))));
+            int count=j.getInt("count"),next=j.optInt("next_slot",count+1);List<Integer> slots;
+            JSONArray arr=j.optJSONArray("slots");
+            if(arr==null)slots=PackSlots.legacy(count);
+            else{ArrayList<Integer> values=new ArrayList<>();for(int i=0;i<arr.length();i++)values.add(arr.getInt(i));slots=PackSlots.validate(values,count,next);}
+            result.add(new Pack(d.getName(),j.getString("name"),j.getBoolean("animated"),count,Math.max(1,j.optLong("image_data_version",1)),slots,next));
         }catch(Exception ignored){}
         result.sort(Comparator.comparing(Pack::name)); return result;
     }
@@ -61,20 +74,21 @@ final class PackStore {
         }
         ArrayList<byte[]> audio=new ArrayList<>();for(int i=0;i<items.size();i++){String n=i<names.size()?names.get(i):"";audio.add(n.isEmpty()?null:sounds.get(n.substring(0,n.length()-5)+".opus"));}return saveItems(c,name,items,null,audio);
     }
-    static int soundCount(Context c,Pack p){int count=0;for(int i=1;i<=p.count();i++)if(new File(dir(c,p.id()),soundName(i)).isFile())count++;return count;}
-    static Pack silentCopy(Context c,Pack p)throws Exception{ArrayList<byte[]> images=new ArrayList<>();for(int i=1;i<=p.count();i++)try(InputStream in=new FileInputStream(new File(dir(c,p.id()),String.format(Locale.ROOT,"%02d.webp",i)))){images.add(read(in,MAX_ANIM));}String suffix=" sin sonido";String name=p.name().substring(0,Math.min(p.name().length(),128-suffix.length()))+suffix;return saveItems(c,name,images,null);}
+    static int soundCount(Context c,Pack p){int count=0;for(int i=1;i<=p.count();i++)if(new File(dir(c,p.id()),audioName(p,i)).isFile())count++;return count;}
+    static Pack silentCopy(Context c,Pack p)throws Exception{ArrayList<byte[]> images=new ArrayList<>();for(int i=1;i<=p.count();i++)try(InputStream in=new FileInputStream(imageFile(c,p,i))){images.add(read(in,MAX_ANIM));}String suffix=" sin sonido";String name=p.name().substring(0,Math.min(p.name().length(),128-suffix.length()))+suffix;return saveItems(c,name,images,null);}
     static Pack soundTestCopy(Context c,Pack p,boolean reference)throws Exception{
         ArrayList<byte[]> images=new ArrayList<>(),sounds=new ArrayList<>();byte[] tone=null;
         if(reference)try(InputStream in=c.getAssets().open("sound-test.opus")){tone=read(in,StickerSound.MAX);StickerSound.validate(tone);}
         for(int i=1;i<=p.count();i++){
-            try(InputStream in=new FileInputStream(new File(dir(c,p.id()),String.format(Locale.ROOT,"%02d.webp",i)))){images.add(read(in,MAX_ANIM));}
-            sounds.add(reference?(i==1?tone:null):OggTimeline.repair(sound(c,p.id(),i),0));
+            try(InputStream in=new FileInputStream(imageFile(c,p,i))){images.add(read(in,MAX_ANIM));}
+            sounds.add(reference?(i==1?tone:null):OggTimeline.repair(sound(c,p,i),0));
         }
         String suffix=reference?" prueba FFmpeg":" audio corregido";String name=p.name().substring(0,Math.min(p.name().length(),128-suffix.length()))+suffix;
         return saveItems(c,name,images,null,sounds);
     }
-    static String soundName(int i){return String.format(Locale.ROOT,"%02d.opus",i);}
-    static byte[] sound(Context c,String id,int i)throws IOException{File f=new File(dir(c,id),soundName(i));if(!f.isFile())return null;try(InputStream in=new FileInputStream(f)){return read(in,StickerSound.MAX);}}
+    static String soundName(int i){return PackSlots.audio(i);}
+    static byte[] sound(Context c,String id,int i)throws IOException{return sound(c,find(c,id),i);}
+    static byte[] sound(Context c,Pack p,int i)throws IOException{File f=new File(dir(c,p.id()),audioName(p,i));if(!f.isFile())return null;try(InputStream in=new FileInputStream(f)){return read(in,StickerSound.MAX);}}
     static Pack saveItems(Context c,String name,List<byte[]> items,String fixedId)throws Exception{return saveItems(c,name,items,fixedId,Collections.nCopies(items.size(),null));}
     static Pack saveItems(Context c,String name,List<byte[]> items,String fixedId,List<byte[]> audio)throws Exception{
         if(audio.size()!=items.size())throw new IOException("Audio no asociado");for(byte[] a:audio)StickerSound.validate(a);
@@ -101,15 +115,15 @@ final class PackStore {
         if(animated!=old.animated())throw new IOException("El sticker no es del mismo tipo que el pack");
         File folder=dir(c,id);
         for(int i=1;i<=old.count();i++){
-            byte[] existing;try(InputStream in=new FileInputStream(new File(folder,String.format(Locale.ROOT,"%02d.webp",i)))){existing=read(in,MAX_ANIM);}
-            if(Arrays.equals(existing,image)&&Arrays.equals(sound(c,id,i),audio))return old;
+            byte[] existing;try(InputStream in=new FileInputStream(imageFile(c,old,i))){existing=read(in,MAX_ANIM);}
+            if(Arrays.equals(existing,image)&&Arrays.equals(sound(c,old,i),audio))return old;
         }
         if(old.count()>=30)throw new IOException("El pack ya tiene 30 stickers");
-        int next=old.count()+1;long version=Math.addExact(old.version(),1);
+        int next=old.nextSlot();long version=Math.addExact(old.version(),1);ArrayList<Integer> slots=new ArrayList<>(old.slots());slots.add(next);int nextSlot=Math.addExact(next,1);
         JSONObject j=new JSONObject(new String(java.nio.file.Files.readAllBytes(new File(folder,"pack.json").toPath()),java.nio.charset.StandardCharsets.UTF_8));
-        j.put("count",next).put("image_data_version",version);
+        j.put("count",slots.size()).put("slots",slotJson(slots)).put("next_slot",nextSlot).put("image_data_version",version);
         PackAppendFiles.commit(folder,next,image,audio,j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        notifyChange(c,id);return new Pack(id,old.name(),old.animated(),next,version);
+        notifyChange(c,id);return new Pack(id,old.name(),old.animated(),slots.size(),version,Collections.unmodifiableList(new ArrayList<>(slots)),nextSlot);
     }
     static synchronized Pack rename(Context c,String id,String requested)throws Exception{
         String name=LocalNames.validate(requested);Pack old=find(c,id);if(old.name().equals(name))return old;
@@ -117,7 +131,18 @@ final class PackStore {
         JSONObject j=new JSONObject(new String(java.nio.file.Files.readAllBytes(metadata.toPath()),java.nio.charset.StandardCharsets.UTF_8));
         long version=Math.addExact(old.version(),1);j.put("name",name).put("image_data_version",version);
         LocalNames.replace(metadata,j.toString());notifyChange(c,id);
-        return new Pack(id,name,old.animated(),old.count(),version);
+        return new Pack(id,name,old.animated(),old.count(),version,old.slots(),old.nextSlot());
+    }
+    static synchronized Pack removeSelected(Context c,Pack expected,Set<Integer> selected)throws Exception{
+        Pack old=find(c,expected.id());
+        if(old.version()!=expected.version()||!old.slots().equals(expected.slots()))throw new IOException("El pack cambió. Volvé a abrirlo.");
+        List<Integer> kept=PackSlots.keep(old.slots(),selected);
+        long version=Math.addExact(old.version(),1);File folder=dir(c,old.id());
+        JSONObject j=new JSONObject(new String(java.nio.file.Files.readAllBytes(new File(folder,"pack.json").toPath()),java.nio.charset.StandardCharsets.UTF_8));
+        j.put("count",kept.size()).put("slots",slotJson(kept)).put("next_slot",old.nextSlot()).put("image_data_version",version);
+        PackAppendFiles.remove(folder,selected,j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        notifyChange(c,old.id());
+        return new Pack(old.id(),old.name(),old.animated(),kept.size(),version,kept,old.nextSlot());
     }
     static void notifyChange(Context c,String id){
         for(String path:new String[]{"metadata","metadata/"+id,"stickers/"+id})
@@ -151,8 +176,8 @@ final class PackStore {
                 for(int i=1;i<=p.count();i++){
                     String file=String.format(Locale.ROOT,"%02d.webp",i);
                     zip.putNextEntry(new ZipEntry(file));
-                    try(InputStream in=new FileInputStream(new File(dir(c,p.id()),file))){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)zip.write(b,0,n);}
-                    zip.closeEntry();byte[] audio=sound(c,p.id(),i);if(audio!=null){zip.putNextEntry(new ZipEntry(soundName(i)));zip.write(audio);zip.closeEntry();}
+                    try(InputStream in=new FileInputStream(imageFile(c,p,i))){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)zip.write(b,0,n);}
+                    zip.closeEntry();byte[] audio=sound(c,p,i);if(audio!=null){zip.putNextEntry(new ZipEntry(soundName(i)));zip.write(audio);zip.closeEntry();}
                 }
             }
         }

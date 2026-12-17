@@ -1,3 +1,9 @@
+## v2.7.0 — Colecciones editables, voz y animaciones
+- Editar contenido permite seleccionar varios stickers para quitar del pack, sin modificar Mis stickers ni otros packs. IDs de archivo de los restantes y audios intactos; índice explícito compatible con packs antiguos, próximo identificador monotónico y revisión incrementada. El tray y el ID del pack no cambian. Se conserva al menos uno; WhatsApp puede exigir tres.
+- Solo texto: grabación de voz local de hasta nueve segundos, recorte, volumen, retraso, escucha y guardado en Mis audios. Animaciones de hasta 9,8 s, ajuste automático de duración si la voz grabada es más larga.
+- Nuevos efectos de texto e imagen fija: impacto cómic, glitch RGB, neón eléctrico, revelado láser, giro 3D, estela fantasma y explosión pixel. Fondo transparente conservado salvo el fondo elegido. Los borradores antiguos mantienen su efecto histórico como opción adicional.
+- Solo texto utiliza la vista rápida de fotogramas y compresión diferida de la 2.6.1, con comprobación opcional del resultado definitivo. Hasta 60 fotogramas, exportación adaptativa y validación WhatsApp.
+
 ## v2.6.0 — Composición multicapa (17/12/2026)
 - Se reemplazaron las pestañas del editor por tarjetas sin iconos compuestos y de altura adaptable, con padding superior/inferior independiente.
 - Packs y stickers: cambio de nombre desde el menú de tres puntos. Se conserva ID, archivos de imagen/audio y favoritos; se notifica el cambio de metadata de packs a WhatsApp. Se retiró Crear copia XL de las opciones.

@@ -46,8 +46,10 @@ jobs:
           java -cp "$RUNNER_TEMP/ig-check" com.sirena.stickers.LocalNamesTest "$RUNNER_TEMP/ig-check"
           javac -d "$RUNNER_TEMP/ig-check" app/src/main/java/com/sirena/stickers/BrowserLinks.java tests/BrowserLinksTest.java
           java -cp "$RUNNER_TEMP/ig-check" com.sirena.stickers.BrowserLinksTest
-          javac -d "$RUNNER_TEMP/ig-check" app/src/main/java/com/sirena/stickers/PackAppendFiles.java tests/PackAppendFilesTest.java
+          javac -d "$RUNNER_TEMP/ig-check" app/src/main/java/com/sirena/stickers/PackSlots.java app/src/main/java/com/sirena/stickers/PackAppendFiles.java tests/PackAppendFilesTest.java
           java -cp "$RUNNER_TEMP/ig-check" com.sirena.stickers.PackAppendFilesTest "$RUNNER_TEMP/ig-check"
+          javac -d "$RUNNER_TEMP/ig-check" app/src/main/java/com/sirena/stickers/MotionCatalog.java tests/MotionCatalogTest.java
+          java -cp "$RUNNER_TEMP/ig-check" com.sirena.stickers.MotionCatalogTest
       - name: Preparar SDK Android preinstalado
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
@@ -116,11 +118,11 @@ jobs:
         if: failure()
         run: |
           find app/build -name 'lint-results-debug.txt' -exec cat {} \; 2>/dev/null || true
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Y0sTick3r-2.6.1.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Y0sTick3r-2.7.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Y0sTick3r-2.6.1
-          path: Y0sTick3r-2.6.1.apk
+          name: Y0sTick3r-2.7.0
+          path: Y0sTick3r-2.7.0.apk
       - name: Limpiar archivo de firma
         if: always()
         run: rm -f "$RUNNER_TEMP/stickerlab.p12"

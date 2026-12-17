@@ -262,6 +262,7 @@ final class Workshop {
         return new Clip(frames,frames.get(0).image().getWidth(),frames.get(0).image().getHeight());
     }
     static List<Frame> animateStill(Bitmap src,int effect){
+        if(effect>=StickerMotion.FIRST)return StickerMotion.render(src,new Rect(0,0,SIZE,SIZE),new RectF(32,32,SIZE-32,SIZE-32),effect,2000);
         ArrayList<Frame> frames=new ArrayList<>();Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         for(int i=0;i<20;i++){float t=(float)(i*Math.PI*2/20),dx=0,dy=0,s=.82f,angle=0;
             if(effect==1)dy=-24*Math.abs((float)Math.sin(t));else if(effect==2)s=.76f+.20f*(.5f+.5f*(float)Math.cos(t));else if(effect==3)dx=14*(float)Math.sin(4*t);else if(effect==4)angle=10*(float)Math.sin(t);
@@ -290,7 +291,7 @@ final class Workshop {
     static PackStore.Pack optimize(Context c,PackStore.Pack p)throws Exception{
         ArrayList<byte[]> out=new ArrayList<>();
         for(int i=1;i<=p.count();i++){
-            File file=new File(PackStore.dir(c,p.id()),String.format(Locale.ROOT,"%02d.webp",i));byte[] b;
+            File file=PackStore.imageFile(c,p,i);byte[] b;
             try(InputStream in=new FileInputStream(file)){b=PackStore.read(in,LIMIT);}
             Clip clip=webp(b);List<Frame> normalized=null;
             try{
@@ -299,7 +300,7 @@ final class Workshop {
                 else{normalized=normalize(clip,false);out.add(encode(normalized));}
             }finally{release(clip);if(normalized!=null)for(Frame frame:normalized)frame.image().recycle();}
         }
-        ArrayList<byte[]> audio=new ArrayList<>();for(int i=1;i<=p.count();i++)audio.add(PackStore.sound(c,p.id(),i));return PackStore.saveItems(c,p.name()+" XL",out,null,audio);
+        ArrayList<byte[]> audio=new ArrayList<>();for(int i=1;i<=p.count();i++)audio.add(PackStore.sound(c,p,i));return PackStore.saveItems(c,p.name()+" XL",out,null,audio);
     }
 }
 
