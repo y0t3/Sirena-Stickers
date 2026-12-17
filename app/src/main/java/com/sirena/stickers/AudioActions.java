@@ -38,11 +38,14 @@ final class AudioActions {
     }
     static int duration(Context c,Uri uri){MediaMetadataRetriever m=new MediaMetadataRetriever();try{m.setDataSource(c,uri);String d=m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);return d==null?0:(int)Math.min(Integer.MAX_VALUE,Long.parseLong(d));}catch(Exception ignored){return 0;}finally{try{m.release();}catch(Exception ignored){}}}
     static void save(Activity a,ExecutorService worker,Uri uri,int start,int length,int volume,Report report){
+        save(a,worker,uri,start,length,volume,1f,Integer.MAX_VALUE,VoiceEffect.ORIGINAL,report);
+    }
+    static void save(Activity a,ExecutorService worker,Uri uri,int start,int length,int volume,float speed,int maxSource,VoiceEffect.Settings effect,Report report){
         if(uri==null){report.show("Elegí un audio primero.");return;}
         EditText name=new EditText(a);Brand.field(name);name.setSingleLine(true);name.setHint("Ej.: Risa, aplauso, frase…");name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
         new BrandDialog(a).setTitle("Guardar recorte en Mis audios").setView(name).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{
             String title=name.getText().toString().trim();final String label=title.isEmpty()?"Audio":title;report.show("Guardando audio…");
-            worker.execute(()->{String msg;try{byte[] clip=StickerSound.createEdited(a,uri,start,length,0,volume,1f,Integer.MAX_VALUE);AudioStore.save(a,label,clip);msg="Audio guardado en Mis audios.";}catch(Exception ex){msg=ex.getMessage();}final String answer=msg;a.runOnUiThread(()->{if(!a.isDestroyed())report.show(answer==null?"No se pudo guardar":answer);});});
+            worker.execute(()->{String msg;try{byte[] clip=StickerSound.createEdited(a,uri,start,length,0,volume,speed,maxSource,effect);AudioStore.save(a,label,clip);msg="Audio guardado en Mis audios.";}catch(Exception ex){msg=ex.getMessage();}final String answer=msg;a.runOnUiThread(()->{if(!a.isDestroyed())report.show(answer==null?"No se pudo guardar":answer);});});
         }).show();
     }
     static final class Player {
@@ -61,9 +64,12 @@ final class AudioActions {
             stop();try{File f=File.createTempFile("clip-", ".opus",a.getCacheDir());PackStore.write(f,data);play(f,onStart,report);temp=f;}catch(Exception ex){stop();report.show("No se pudo preparar el audio");}
         }
         void sample(ExecutorService worker,Uri uri,int start,int len,int volume,Report report){
+            sample(worker,uri,start,len,volume,1f,Integer.MAX_VALUE,VoiceEffect.ORIGINAL,report);
+        }
+        void sample(ExecutorService worker,Uri uri,int start,int len,int volume,float speed,int maxSource,VoiceEffect.Settings effect,Report report){
             if(uri==null){report.show("Elegí un audio primero.");return;}
             stop();int token=generation;report.show("Preparando recorte…");
-            worker.execute(()->{try{byte[] clip=StickerSound.createEdited(a,uri,start,len,0,volume,1f,Integer.MAX_VALUE);a.runOnUiThread(()->{if(!a.isDestroyed()&&token==generation){report.show("Escuchando recorte");bytes(clip,()->{},report);}});}catch(Exception ex){a.runOnUiThread(()->{if(!a.isDestroyed()&&token==generation)report.show(ex.getMessage()==null?"No se pudo leer audio":ex.getMessage());});}});
+            worker.execute(()->{try{byte[] clip=StickerSound.createEdited(a,uri,start,len,0,volume,speed,maxSource,effect);a.runOnUiThread(()->{if(!a.isDestroyed()&&token==generation){report.show("Escuchando recorte");bytes(clip,()->{},report);}});}catch(Exception ex){a.runOnUiThread(()->{if(!a.isDestroyed()&&token==generation)report.show(ex.getMessage()==null?"No se pudo leer audio":ex.getMessage());});}});
         }
     }
 }

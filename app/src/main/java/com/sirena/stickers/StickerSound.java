@@ -26,6 +26,9 @@ final class StickerSound {
         return encodeSound(c,pcm);
     }
     static byte[] createEdited(Context c,Uri uri,int start,int length,int delay,int volume,float speed,int maxSource)throws Exception{
+        return createEdited(c,uri,start,length,delay,volume,speed,maxSource,VoiceEffect.ORIGINAL);
+    }
+    static byte[] createEdited(Context c,Uri uri,int start,int length,int delay,int volume,float speed,int maxSource,VoiceEffect.Settings effect)throws Exception{
         if(Build.VERSION.SDK_INT<29)throw new IOException("El audio requiere Android 10 o superior");
         if(length<100||delay<0||delay>=9800)throw new IOException("El sonido no entra en el tramo. Ajustá su inicio.");
         length=Math.min(length,9800-delay);
@@ -33,8 +36,16 @@ final class StickerSound {
         short[] original=decode(c,uri,start,sourceMs);
         int count=Math.min(length*48,Math.round(original.length/speed));
         if(count<4800)throw new IOException("Audio demasiado corto");
+        if(effect.kind()==0||effect.strength()==0){
+            short[] clean=new short[delay*48+count];
+            for(int i=0;i<count;i++){float at=i*speed;int lo=Math.min(original.length-1,(int)at),hi=Math.min(original.length-1,lo+1);float mix=original[lo]+(original[hi]-original[lo])*(at-lo);clean[delay*48+i]=VoiceEffect.clamp(mix*volume/100f);}
+            return encodeSound(c,clean);
+        }
+        short[] clip=new short[count];
+        for(int i=0;i<count;i++){float at=i*speed;int lo=Math.min(original.length-1,(int)at),hi=Math.min(original.length-1,lo+1);clip[i]=VoiceEffect.clamp(original[lo]+(original[hi]-original[lo])*(at-lo));}
+        clip=VoiceEffect.apply(clip,effect,RATE);
         short[] pcm=new short[delay*48+count];
-        for(int i=0;i<count;i++){float at=i*speed;int lo=Math.min(original.length-1,(int)at),hi=Math.min(original.length-1,lo+1);float mix=original[lo]+(original[hi]-original[lo])*(at-lo);pcm[delay*48+i]=(short)Math.max(-32768,Math.min(32767,Math.round(mix*volume/100f)));}
+        for(int i=0;i<count;i++)pcm[delay*48+i]=VoiceEffect.clamp(clip[i]*volume/100f);
         return encodeSound(c,pcm);
     }
     static void effect(File file,int kind)throws IOException{
@@ -115,3 +126,4 @@ final class StickerSound {
         }finally{if(codec!=null){try{if(started)codec.stop();}catch(Exception ignored){}codec.release();}if(mux!=null){if(muxStarted)try{mux.stop();}catch(Exception ignored){}mux.release();}}
     }
 }
+
