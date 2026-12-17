@@ -14,7 +14,7 @@ final class LayerStack {
     static final class Layer {
         final String id;String title,text;Uri uri;boolean video,visible=true;
         int style=4,font=0,opacity=100,duration;float x=.5f,y=.5f,scale=.48f,rotation=0;
-        List<Workshop.Frame> frames;File sessionFile;LayerTracking tracking;
+        List<Workshop.Frame> frames;File sessionFile;LayerTracking tracking;KeyframeMotion.Path keys;
         Layer(String title,String text,Uri uri,boolean video,List<Workshop.Frame> frames){
             this(UUID.randomUUID().toString(),title,text,uri,video,frames);
         }
@@ -27,24 +27,33 @@ final class LayerStack {
         boolean moving(){return duration>0&&frames.size()>1;}
         Bitmap first(){return frames.isEmpty()?null:frames.get(0).image();}
         Layer snapshot(){
-            Layer l=new Layer(id,title,text,uri,video,frames);l.visible=visible;l.style=style;l.font=font;l.opacity=opacity;l.x=x;l.y=y;l.scale=scale;l.rotation=rotation;l.tracking=tracking;return l;
+            Layer l=new Layer(id,title,text,uri,video,frames);l.visible=visible;l.style=style;l.font=font;l.opacity=opacity;l.x=x;l.y=y;l.scale=scale;l.rotation=rotation;l.tracking=tracking;l.keys=keys;return l;
         }
         JSONObject json()throws JSONException{
             JSONObject j=new JSONObject().put("id",id).put("title",title).put("text",text).put("video",video).put("visible",visible)
                 .put("style",style).put("font",font).put("opacity",opacity).put("x",x).put("y",y).put("scale",scale).put("rotation",rotation);
-            if(tracking!=null)j.put("faceTracker",tracking.json());return j;
+            if(tracking!=null)j.put("faceTracker",tracking.json());
+            if(keys!=null){JSONArray entries=new JSONArray();for(KeyframeMotion.Key k:keys.keys()){KeyframeMotion.Pose p=k.pose();entries.put(new JSONArray().put(k.ms()).put(p.x()).put(p.y()).put(p.scale()).put(p.rotation()).put(p.opacity()));}j.put("animation",new JSONObject().put("duration",keys.duration()).put("points",entries));}
+            return j;
         }
         void restore(JSONObject j)throws Exception{visible=j.optBoolean("visible",true);style=j.optInt("style",4);font=j.optInt("font");opacity=Math.max(0,Math.min(100,j.optInt("opacity",100)));
             x=clamp((float)j.optDouble("x",.5),-.5f,1.5f);y=clamp((float)j.optDouble("y",.5),-.5f,1.5f);scale=clamp((float)j.optDouble("scale",.48),.04f,2f);rotation=clamp((float)j.optDouble("rotation",0),-180,180);
-            JSONObject tr=j.optJSONObject("faceTracker");tracking=tr==null?null:LayerTracking.read(tr);}
+            JSONObject tr=j.optJSONObject("faceTracker");tracking=tr==null?null:LayerTracking.read(tr);
+            JSONObject animation=j.optJSONObject("animation");if(animation!=null){
+                JSONArray items=animation.getJSONArray("points");if(items.length()<1||items.length()>KeyframeMotion.MAX_KEYS)throw new IOException("Animación de capa inválida");
+                ArrayList<KeyframeMotion.Key> values=new ArrayList<>();int duration=animation.getInt("duration");
+                if(duration<200||duration>KeyframeMotion.MAX_DURATION)throw new IOException("Duración de capa inválida");
+                for(int i=0;i<items.length();i++){JSONArray k=items.getJSONArray(i);if(k.length()!=6||k.getInt(0)<0||k.getInt(0)>=duration)throw new IOException("Punto inválido");values.add(new KeyframeMotion.Key(k.getInt(0),new KeyframeMotion.Pose((float)k.getDouble(1),(float)k.getDouble(2),(float)k.getDouble(3),(float)k.getDouble(4),(float)k.getDouble(5))));}
+                keys=new KeyframeMotion.Path(duration,values);
+            }}
         void release(){for(Workshop.Frame f:frames)if(!f.image().isRecycled())f.image().recycle();frames=Collections.emptyList();if(sessionFile!=null)sessionFile.delete();}
     }
     static float clamp(float n,float min,float max){return Math.max(min,Math.min(max,n));}
     static List<Layer> snapshot(List<Layer> layers){ArrayList<Layer> out=new ArrayList<>();for(Layer l:layers)out.add(l.snapshot());return out;}
     static int mediaCount(List<Layer> layers){int count=0;for(Layer l:layers)if(!l.isText())count++;return count;}
-    static boolean active(Layer l){return l.visible&&l.opacity>0&&!l.frames.isEmpty();}
+    static boolean active(Layer l){return l.visible&&(l.keys==null?l.opacity>0:l.keys.anyVisible())&&!l.frames.isEmpty();}
     static boolean anyVisible(List<Layer> layers){for(Layer l:layers)if(active(l))return true;return false;}
-    static int longest(List<Layer> layers){int ms=0;for(Layer l:layers)if(active(l))ms=Math.max(ms,l.duration);return ms;}
+    static int longest(List<Layer> layers){int ms=0;for(Layer l:layers)if(active(l)||l.visible&&l.keys!=null&&!l.frames.isEmpty())ms=Math.max(ms,Math.max(l.duration,l.keys==null?0:l.keys.duration()));return ms;}
     static Layer words(String text,int style,int font)throws IOException{
         Bitmap b=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888);VisualLayout.text(new Canvas(b),text,style,64,.5f,.5f,font);
         Rect rect=Workshop.bounds(b);if(rect.isEmpty()){b.recycle();throw new IOException("Escribí un texto visible.");}
@@ -106,8 +115,11 @@ final class LayerStack {
     static FaceTrackMath.Pose facePose(Layer l,int time,TrackContext context){
         return l.tracking==null||context==null?null:l.tracking.at(context.sourceTime(time),context.visual());
     }
+    static KeyframeMotion.Pose basePose(Layer l){return new KeyframeMotion.Pose(l.x,l.y,l.scale,l.rotation,l.opacity);}
+    static KeyframeMotion.Pose localPose(Layer l,int time){return l.keys==null?basePose(l):l.keys.at(time);}
+    static void setBase(Layer l,KeyframeMotion.Pose p){l.x=p.x();l.y=p.y();l.scale=p.scale();l.rotation=p.rotation();l.opacity=Math.round(p.opacity());}
     static FaceTrackMath.Transform pose(Layer l,int time,TrackContext context){
-        FaceTrackMath.Transform base=new FaceTrackMath.Transform(l.x,l.y,l.scale,l.rotation);
+        KeyframeMotion.Pose p=localPose(l,time);FaceTrackMath.Transform base=new FaceTrackMath.Transform(p.x(),p.y(),p.scale(),p.rotation());
         if(l.tracking==null)return base;
         FaceTrackMath.Pose current=facePose(l,time,context);
         if(current==null)return null;
@@ -119,7 +131,7 @@ final class LayerStack {
         for(Layer l:layers)if(active(l)){
             Bitmap b=at(l,time);if(b==null||b.isRecycled())continue;
             FaceTrackMath.Transform v=pose(l,time,context);if(v==null)continue;
-            c.save();c.translate(v.x()*512,v.y()*512);c.rotate(v.rotation());paint.setAlpha(Math.round(l.opacity*255/100f));c.drawBitmap(b,null,bounds(b,v.scale()),paint);c.restore();
+            c.save();c.translate(v.x()*512,v.y()*512);c.rotate(v.rotation());paint.setAlpha(Math.round(localPose(l,time).opacity()*255/100f));c.drawBitmap(b,null,bounds(b,v.scale()),paint);c.restore();
         }c.restore();
     }
     static void outline(Canvas c,Layer layer,int time){outline(c,layer,time,null);}

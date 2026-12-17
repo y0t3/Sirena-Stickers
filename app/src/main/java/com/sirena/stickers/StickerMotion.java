@@ -7,7 +7,7 @@ import java.util.*;
 final class StickerMotion {
     static final String[] NAMES=MotionCatalog.NAMES;
     static final int FIRST=MotionCatalog.FIRST;
-    static final String[] DESCRIPTIONS={"Sin movimiento.","Golpe de escala y líneas de impacto.","Canales de color y cortes digitales.","Halo eléctrico rosa y turquesa.","La figura aparece de lado a lado.","Gira sobre su eje y vuelve al frente.","Rastro de siluetas en movimiento.","Se desarma en piezas y se vuelve a unir."};
+    static final String[] DESCRIPTIONS={"Sin movimiento.","Golpe de escala y líneas de impacto.","Canales de color y cortes digitales.","Halo eléctrico rosa y turquesa.","La figura aparece de lado a lado.","Gira sobre su eje y vuelve al frente.","Rastro de siluetas en movimiento.","Se desarma en piezas y se vuelve a unir.","Agrandamiento brusco, sacudidas fuertes y vibración sostenida."};
     static String[] choices(int legacyId,String oldName){return MotionCatalog.choices(legacyId,oldName);}
     static int selectedId(int index,int legacyId){return MotionCatalog.selectedId(index,legacyId);}
     static int selectedIndex(int id){return MotionCatalog.selectedIndex(id);}
@@ -81,6 +81,15 @@ final class StickerMotion {
             default:image(c,b,box,base,p);
         }
     }
+    static void scream(Canvas c,Bitmap source,Rect box,RectF base,int frame,int elapsed,int duration){
+        MotionCatalog.Scream m=MotionCatalog.scream(frame,elapsed,duration);
+        float angle=m.rotation(),r=(float)Math.toRadians(angle),cs=Math.abs((float)Math.cos(r)),sn=Math.abs((float)Math.sin(r));
+        float scale=Math.min(m.scale(),Math.min(466/(base.width()*cs+base.height()*sn),466/(base.height()*cs+base.width()*sn)));
+        float halfW=(base.width()*cs+base.height()*sn)*scale/2,halfH=(base.height()*cs+base.width()*sn)*scale/2;
+        float cx=Math.max(halfW+4,Math.min(508-halfW,base.centerX()+m.dx())),cy=Math.max(halfH+4,Math.min(508-halfH,base.centerY()+m.dy()));
+        RectF dest=new RectF(cx-base.width()*scale/2,cy-base.height()*scale/2,cx+base.width()*scale/2,cy+base.height()*scale/2);
+        c.save();c.rotate(angle,cx,cy);image(c,source,box,dest,paint());c.restore();
+    }
     static List<Workshop.Frame> render(Bitmap source,Rect box,RectF placement,int effect,int duration){
         ArrayList<Workshop.Frame> frames=new ArrayList<>();
         int count=MotionCatalog.frames(duration);
@@ -89,7 +98,7 @@ final class StickerMotion {
                 if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();
                 Bitmap out=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888);
                 int a=MotionCatalog.edge(duration,count,i),z=MotionCatalog.edge(duration,count,i+1);
-                frames.add(new Workshop.Frame(out,z-a));effect(new Canvas(out),source,box,placement,effect,i/(float)count);
+                frames.add(new Workshop.Frame(out,z-a));if(effect==MotionCatalog.SCREAM)scream(new Canvas(out),source,box,placement,i,a,duration);else effect(new Canvas(out),source,box,placement,effect,i/(float)count);
             }
             return frames;
         }catch(RuntimeException|OutOfMemoryError e){for(Workshop.Frame f:frames)f.image().recycle();throw e;}
