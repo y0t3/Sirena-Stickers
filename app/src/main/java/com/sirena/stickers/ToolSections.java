@@ -8,13 +8,16 @@ final class ToolSections {
     String current="";Runnable onChange=()->{};
     ToolSections(Context c,LinearLayout root){
         this.c=c;HorizontalScrollView h=new HorizontalScrollView(c);tabScroll=h;h.setHorizontalScrollBarEnabled(false);
-        strip=new LinearLayout(c);strip.setGravity(Gravity.CENTER_VERTICAL);h.addView(strip,new HorizontalScrollView.LayoutParams(-2,-2));root.addView(h,new LinearLayout.LayoutParams(-1,-2));
+        strip=new LinearLayout(c);strip.setGravity(Gravity.CENTER_VERTICAL);h.addView(strip,new HorizontalScrollView.LayoutParams(-2,-2));root.addView(h,spaced(c,0,8));
         body=new LinearLayout(c);body.setOrientation(LinearLayout.VERTICAL);root.addView(body,new LinearLayout.LayoutParams(-1,-2));
+    }
+    static LinearLayout.LayoutParams spaced(Context c,int top,int bottom){
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=Brand.dp(c,top);p.bottomMargin=Brand.dp(c,bottom);return p;
     }
     static void detach(View v){if(v.getParent() instanceof ViewGroup p)p.removeView(v);}
     void add(String name,View... views){
         LinearLayout group=new LinearLayout(c);group.setOrientation(LinearLayout.VERTICAL);
-        for(View v:views){detach(v);group.addView(v,new LinearLayout.LayoutParams(-1,-2));}
+        for(View v:views){detach(v);group.addView(v,spaced(c,0,12));}
         group.setVisibility(View.GONE);body.addView(group);panels.put(name,group);
         Button b=new Button(c);b.setText(name);styleTab(b,false);b.setOnClickListener(v->show(name));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,Brand.dp(c,58));lp.setMargins(Brand.dp(c,2),0,Brand.dp(c,2),Brand.dp(c,6));strip.addView(b,lp);buttons.put(name,b);
@@ -39,13 +42,19 @@ final class ToolSections {
     }
     void enableAll(boolean enabled){for(Button b:buttons.values())b.setEnabled(enabled||b.getText().toString().equals("Recorte"));}
     static void footer(Context c,LinearLayout shell,Button preview,Button save){
-        LinearLayout row=new LinearLayout(c);row.setPadding(Brand.dp(c,8),Brand.dp(c,5),Brand.dp(c,8),Brand.dp(c,6));row.setBackgroundColor(Brand.BG);
-        for(Button b:new Button[]{preview,save}){detach(b);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,Brand.dp(c,48),1);lp.setMargins(Brand.dp(c,3),0,Brand.dp(c,3),0);row.addView(b,lp);}
-        Brand.action(preview,Brand.VIOLET,Brand.WHITE);Brand.action(save,Brand.CYAN,Brand.INK);preview.setTextSize(14);save.setTextSize(14);shell.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout row=new LinearLayout(c);row.setPadding(Brand.dp(c,8),Brand.dp(c,9),Brand.dp(c,8),Brand.dp(c,9));row.setBackgroundColor(Brand.BG);
+        for(Button b:new Button[]{preview,save}){detach(b);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(Brand.dp(c,3),0,Brand.dp(c,3),0);row.addView(b,lp);}
+        Brand.action(preview,Brand.VIOLET,Brand.WHITE);Brand.action(save,Brand.CYAN,Brand.INK);preview.setTextSize(13);save.setTextSize(13);
+        preview.setMinHeight(Brand.dp(c,48));save.setMinHeight(Brand.dp(c,48));
+        View border=new View(c);border.setBackgroundColor(0xff62467e);shell.addView(border,new LinearLayout.LayoutParams(-1,Brand.dp(c,1)));
+        shell.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
-    static void header(Context c,LinearLayout root,String title,Runnable back){
+    static void header(Context c,LinearLayout root,String title,Runnable back){header(c,root,title,back,null);}
+    static void header(Context c,LinearLayout root,String title,Runnable back,Runnable draft){
         LinearLayout row=new LinearLayout(c);row.setGravity(Gravity.CENTER_VERTICAL);
         Button b=new Button(c);b.setText("‹");b.setContentDescription("Volver");Brand.action(b,Brand.CARD,Brand.WHITE);b.setOnClickListener(v->back.run());row.addView(b,new LinearLayout.LayoutParams(Brand.dp(c,48),Brand.dp(c,44)));
-        TextView t=new TextView(c);t.setText(title);Brand.type(t,22,true);t.setTextColor(Brand.WHITE);t.setPadding(Brand.dp(c,10),0,0,0);row.addView(t,new LinearLayout.LayoutParams(0,-2,1));root.addView(row);
+        TextView t=new TextView(c);t.setText(title);Brand.type(t,22,true);t.setTextColor(Brand.WHITE);t.setPadding(Brand.dp(c,10),0,0,0);row.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+        if(draft!=null){Button bSave=new Button(c);bSave.setText("Borrador");bSave.setContentDescription("Guardar borrador editable");Brand.action(bSave,Brand.CARD,Brand.CYAN);bSave.setTextSize(12);bSave.setOnClickListener(v->draft.run());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,Brand.dp(c,44));lp.setMarginStart(Brand.dp(c,6));row.addView(bSave,lp);}
+        root.addView(row,spaced(c,0,12));
     }
 }

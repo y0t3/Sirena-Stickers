@@ -32,7 +32,7 @@ final class FontCatalog {
         init(context);
         TextView label=new TextView(context);label.setText("Tipo de letra");label.setTextColor(Brand.MUTED);label.setTextSize(14);parent.addView(label);
         Spinner spinner=Brand.spinner(context,NAMES,null,FontCatalog::face);
-        parent.addView(spinner,new LinearLayout.LayoutParams(-1,Brand.dp(context,52)));
+        LinearLayout.LayoutParams field=new LinearLayout.LayoutParams(-1,Brand.dp(context,52));field.bottomMargin=Brand.dp(context,8);parent.addView(spinner,field);
         return spinner;
     }
 }

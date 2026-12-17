@@ -1,3 +1,10 @@
+## v2.5.0 — Biblioteca visual y borradores (16/12/2026)
+- Editor: se conservan los márgenes entre tarjetas al moverlas a secciones, con separación del lienzo, campos y barra inferior.
+- Mis stickers: grilla de miniaturas estáticas con reproducción bajo demanda, búsqueda por nombre (sin distinguir acentos), favoritos persistentes y filtros animados, estáticos y con audio. Carga de 24 en 24.
+- Packs: vista compacta de cuatro miniaturas, expansión y selección visual con compatibilidad de tipo y límite de 30.
+- Borradores manuales desde los dos editores: conservan el original local, texto, recorte, velocidad, color, tipografía, fondo, animación, diálogo, rectángulo, audio y ajustes correspondientes. Un proyecto reabierto se puede guardar sobre sí mismo. Los stickers exportados no se modifican al editar/borrar un borrador. Los proyectos se almacenan en el dispositivo (no se incluyen todavía en el respaldo ZIP de packs).
+- La composición multicapa con medios independientes queda para una próxima versión. Se conserva el motor de conversión y de recorte inteligente.
+
 # Sirena Stickers
 
 Android 9+, v0.3.0. Importación local de packs WebP, previsualización animada, exportación ZIP y alta en WhatsApp. Confirmado por el usuario en v0.1.0: animación y transparencia correctas; la colección XL mejora el tamaño.

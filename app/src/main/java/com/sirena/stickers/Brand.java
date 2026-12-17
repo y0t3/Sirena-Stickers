@@ -43,7 +43,7 @@ final class Brand {
     static void toggle(CheckBox b){b.setTypeface(BODY);b.setTextColor(WHITE);b.setButtonTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[0]},new int[]{CYAN,MUTED}));}
     static Spinner spinner(Context c,String[] names,int[][] swatches,java.util.function.IntFunction<Typeface> fonts){
         Spinner s=new Spinner(c,Spinner.MODE_DROPDOWN);
-        s.setBackground(outline(c,INK,0xff593a74,12));s.setPopupBackgroundDrawable(panel(c,CARD,14));
+        s.setBackground(outline(c,INK,0xff593a74,12));s.setPadding(0,0,0,0);s.setPopupBackgroundDrawable(panel(c,CARD,14));
         s.setAdapter(new BaseAdapter(){
             @Override public int getCount(){return names.length;}
             @Override public String getItem(int i){return names[i];}

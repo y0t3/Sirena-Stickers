@@ -8,12 +8,13 @@ import android.text.*;
 import android.view.*;
 import android.widget.*;
 import java.nio.ByteBuffer;
+import org.json.JSONObject;
 import java.util.concurrent.*;
 
 public final class TextEditorActivity extends Activity {
     final int BG=Brand.BG,CARD=Brand.CARD,PINK=Brand.PINK,WHITE=Brand.WHITE,MUTED=Brand.MUTED;
     final ExecutorService worker=Executors.newSingleThreadExecutor();
-    AudioWaveform waveform;EditText phrase,name;Spinner palette,position,effect,font,background;SeekBar size,duration;
+    String draftId;DraftStore.Draft openDraft;AudioWaveform waveform;EditText phrase,name;Spinner palette,position,effect,font,background;SeekBar size,duration;
     CheckBox border,depth,shadow;TextView status,sizeLabel,durationLabel;Button generate,save;ImageView preview;
     Drawable drawable;byte[] result,resultSound;boolean working;int revision; android.net.Uri audioUri; int audioToken,audioEndLimit; AudioActions.Player player; TextView audioStatus,audioStartLabel,audioLengthLabel,audioDelayLabel,audioVolumeLabel; SeekBar audioStart,audioLength,audioDelay,audioVolume; Button listen; ToolSections tools; LinearLayout audioAdjust; final Handler liveHandler=new Handler(Looper.getMainLooper()); Bitmap liveBitmap;
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -22,12 +23,13 @@ public final class TextEditorActivity extends Activity {
     void space(LinearLayout l,int n){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(n)));}
     Button button(LinearLayout l,String s,View.OnClickListener action){Button b=new Button(this);b.setText(s);Brand.action(b,Brand.VIOLET,WHITE);b.setOnClickListener(action);l.addView(b,new LinearLayout.LayoutParams(-1,dp(50)));space(l,8);return b;}
     LinearLayout panel(LinearLayout root,String title){LinearLayout p=new LinearLayout(this);p.setOrientation(LinearLayout.VERTICAL);p.setPadding(dp(12),dp(12),dp(12),dp(12));p.setBackground(bg(CARD));p.addView(label(title,19,WHITE));space(p,8);root.addView(p,new LinearLayout.LayoutParams(-1,-2));space(root,12);return p;}
-    EditText field(LinearLayout l,String hint,int max,boolean multi){EditText e=new EditText(this);Brand.field(e);e.setHint(hint);e.setSingleLine(!multi);e.setMaxLines(multi?4:1);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});l.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;}
+    EditText field(LinearLayout l,String hint,int max,boolean multi){EditText e=new EditText(this);Brand.field(e);e.setHint(hint);e.setSingleLine(!multi);e.setMaxLines(multi?4:1);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});l.addView(e,ToolSections.spaced(this,0,9));return e;}
     Spinner choices(LinearLayout l,String title,String[] values){l.addView(label(title,14,MUTED));Spinner s=Brand.spinner(this,values,Brand.textSwatches(values),null);l.addView(s,new LinearLayout.LayoutParams(-1,dp(49)));space(l,6);return s;}
     CheckBox check(LinearLayout l,String s,boolean value){CheckBox b=new CheckBox(this);b.setText(s);Brand.toggle(b);b.setChecked(value);l.addView(b);return b;}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);FontCatalog.init(this);player=new AudioActions.Player(this);
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(android.graphics.Color.TRANSPARENT);LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(22));scroll.addView(root);LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(Brand.fixed(this,shell));
+        draftId=getIntent().getStringExtra("draft_id");if(draftId!=null)try{openDraft=DraftStore.get(this,draftId);if(!openDraft.text())throw new java.io.IOException("Proyecto incorrecto");}catch(Exception e){Toast.makeText(this,"No se pudo abrir el borrador",Toast.LENGTH_LONG).show();finish();return;}
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(true);scroll.setVerticalScrollBarEnabled(true);scroll.setBackgroundColor(android.graphics.Color.TRANSPARENT);LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(16),dp(12),dp(16),dp(24));scroll.addView(root);LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(Brand.fixed(this,shell));
         root.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(root,10);root.addView(label("Solo texto",27,WHITE));root.addView(label("Frases, memes y texto animado.",15,MUTED));space(root,12);
         LinearLayout content=panel(root,"Escribí");
         phrase=field(content,"Ej.: No tengo sticker para este momento",140,true);
@@ -68,7 +70,25 @@ public final class TextEditorActivity extends Activity {
         for(CheckBox b:new CheckBox[]{border,depth,shadow})b.setOnCheckedChangeListener((v,c)->invalidateResult());
         SeekBar.OnSeekBarChangeListener slider=new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){updateLabels();if(user)invalidateResult();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}};
         size.setOnSeekBarChangeListener(slider);duration.setOnSeekBarChangeListener(slider);updateLabels();
-        root.removeAllViews();ToolSections.header(this,root,"Solo texto",this::finish);ToolSections.detach(preview);root.addView(preview,new LinearLayout.LayoutParams(-1,dp(220)));tools=new ToolSections(this,root);tools.add("Texto",content,design);tools.add("Animar",motion);tools.add("Sonido",audio);tools.add("Resultado",out);tools.show("Texto");ToolSections.footer(this,shell,generate,save);Brand.styleSliders(root);scheduleLive();
+        root.removeAllViews();ToolSections.header(this,root,"Solo texto",this::finish,this::saveDraft);ToolSections.detach(preview);LinearLayout.LayoutParams liveSize=new LinearLayout.LayoutParams(-1,dp(190));liveSize.bottomMargin=dp(12);root.addView(preview,liveSize);tools=new ToolSections(this,root);tools.add("Texto",content,design);tools.add("Animar",motion);tools.add("Sonido",audio);tools.add("Resultado",out);tools.show("Texto");ToolSections.footer(this,shell,generate,save);Brand.styleSliders(root);if(openDraft!=null)restoreDraft(openDraft);scheduleLive();
+    }
+    void saveDraft(){
+        if(working||phrase==null)return;
+        if(phrase.getText().toString().trim().isEmpty()){tools.show("Texto");phrase.setError("Escribí una frase");return;}
+        try{
+            JSONObject j=new JSONObject();j.put("kind","text");String n=name.getText().toString();j.put("name",n);j.put("phrase",phrase.getText().toString());j.put("title",n.trim().isEmpty()?phrase.getText().toString().trim():n);
+            j.put("palette",palette.getSelectedItemPosition());j.put("position",position.getSelectedItemPosition());j.put("font",font.getSelectedItemPosition());j.put("background",background.getSelectedItemPosition());j.put("effect",effect.getSelectedItemPosition());j.put("size",size.getProgress());j.put("duration",duration.getProgress());j.put("border",border.isChecked());j.put("depth",depth.isChecked());j.put("shadow",shadow.isChecked());
+            j.put("audioStart",audioStart.getProgress());j.put("audioMin",audioStart.getMin());j.put("audioMax",audioStart.getMax());j.put("audioEnd",audioEndLimit);j.put("audioLength",audioLength.getProgress());j.put("audioDelay",audioDelay.getProgress());j.put("audioVolume",audioVolume.getProgress());j.put("audioLabel",audioStatus.getText().toString());
+            final android.net.Uri sound=audioUri;final String id=draftId;working=true;generate.setEnabled(false);save.setEnabled(false);player.stop();
+            BrandDialog.Progress progress=new BrandDialog.Progress(this);progress.setMessage("Guardando proyecto editable…");progress.setCancelable(false);progress.show();
+            worker.execute(()->{try{DraftStore.Draft d=DraftStore.save(this,id,j,null,false,sound,null);runOnUiThread(()->{if(!isDestroyed()){draftId=d.id();getIntent().putExtra("draft_id",draftId);Toast.makeText(this,"Borrador guardado",Toast.LENGTH_SHORT).show();}});}catch(Exception ex){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"No se pudo guardar: "+ex.getMessage(),Toast.LENGTH_LONG).show();});}finally{runOnUiThread(()->{if(!isDestroyed()){progress.dismiss();working=false;generate.setEnabled(true);save.setEnabled(result!=null);scheduleLive();}});}});
+        }catch(Exception e){Toast.makeText(this,"No se pudo preparar el borrador",Toast.LENGTH_LONG).show();}
+    }
+    void restoreDraft(DraftStore.Draft d){
+        try{JSONObject j=d.state();phrase.setText(j.optString("phrase"));name.setText(j.optString("name"));palette.setSelection(j.optInt("palette",4));position.setSelection(j.optInt("position",1));font.setSelection(j.optInt("font"));background.setSelection(j.optInt("background"));effect.setSelection(j.optInt("effect"));size.setProgress(j.optInt("size",58));duration.setProgress(j.optInt("duration",10));border.setChecked(j.optBoolean("border",true));depth.setChecked(j.optBoolean("depth"));shadow.setChecked(j.optBoolean("shadow"));
+            audioUri=DraftStore.uri(this,d,"audio");audioEndLimit=j.optInt("audioEnd");audioStart.setMin(0);audioStart.setMax(j.optInt("audioMax"));audioStart.setMin(j.optInt("audioMin"));audioStart.setProgress(j.optInt("audioStart"));audioLength.setProgress(j.optInt("audioLength",98));audioDelay.setProgress(j.optInt("audioDelay"));audioVolume.setProgress(j.optInt("audioVolume",100));audioStatus.setText(j.optString("audioLabel","Sin sonido"));
+            updateAudioLabels();updateLabels();invalidateResult();
+        }catch(Exception e){Toast.makeText(this,"No se pudo recuperar todo el borrador",Toast.LENGTH_LONG).show();}
     }
     void chooseSoundSource(){
         String[] names={"Buscar en Internet","Archivo del celular","Mis audios","Efectos sonoros","Sin sonido"};
