@@ -31,7 +31,7 @@ public final class EditorActivity extends Activity {
     final FrameCache renderCache=new FrameCache(); List<Workshop.Frame> prepared; Button checkFinal;
     byte[] result,resultSound; Drawable sourceDrawable,resultDrawable; Spinner soundMode; Button listenSound; TextView soundLabel; Uri audioUri; AudioActions.Player clipPlayer; android.media.MediaPlayer soundPlayer; File soundPreview;
     final ArrayList<Timeline.Cue> cues=new ArrayList<>();Timeline.Mask mask;LinearLayout cueList;TextView captionInfo;java.util.concurrent.atomic.AtomicBoolean captionStop;SeekBar cursor;TextView cursorLabel,activeLabel,maskLabel;Spinner coverStyle,coverScope;Button chooseMaskCue,rectangleButton,removeRectangle;LinearLayout rectangleControls,rectangleTiming;Timeline.Cue linkedCue;TimelineView timeline;boolean hasAnimatedSource;int seekRevision;
-    MediaPlayer sourcePlayer;boolean sourceSeeking,sourcePlayRequested,sourcePlaybackActive;int pendingSeek=-1,trimSeek=-1;TextView sourcePosition;boolean editorVisible;
+    MediaPlayer sourcePlayer;boolean sourceSeeking,sourcePlayRequested,sourcePlaybackActive,sourcePreparing,sourceRetried;int pendingSeek=-1,trimSeek=-1;TextView sourcePosition;boolean editorVisible;
     SeekBar audioStart,audioLength,audioDelay,audioVolume;TextView audioStartLabel,audioLengthLabel,audioDelayLabel,audioVolumeLabel;LinearLayout audioControls;File recordedFile;MediaRecorder recorder;File recordingTemp;AlertDialog recordingDialog;boolean recording;int audioInfoToken,audioEndLimit,audioTotalMs,audioFromMs=-1,audioLengthMs=-1,originalOffsetMs,originalLengthMs=-1;boolean audioLoading;
     VisualCanvas visual;Bitmap visualFrame,cutout;float visualZoom=1,visualX=.5f,visualY=.5f,textX=.5f,textY=Float.NaN;float[] contour;int visualMode=0,visualTime=0,requestedVisual=-1;boolean frameBusy,cutting;long lastFrameAt;TextView visualInfo;Button photoCut,photoSmart,photoRestore;final ExecutorService frames=Executors.newSingleThreadExecutor();final ArrayDeque<VisualState> undoVisual=new ArrayDeque<>(),redoVisual=new ArrayDeque<>();
     MotionCutout.Mode motionCut=MotionCutout.Mode.NONE;TextView backgroundInfo;int legacyMotion;TextView motionDescription;
@@ -168,7 +168,7 @@ public final class EditorActivity extends Activity {
         refreshTimeline();
         SeekBar.OnSeekBarChangeListener cropListener=new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int n,boolean user){if(user)invalidatePreview();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}};for(SeekBar bar:new SeekBar[]{zoom,cropX,cropY})bar.setOnSeekBarChangeListener(cropListener);
         layerPanel=new LayerPanel(this,root);root.removeAllViews();ToolSections.header(this,root,"Editar sticker",this::finish,this::saveDraft);root.addView(canvasPanel,ToolSections.spaced(this,0,12));
-        tools=new ToolSections(this,root);tools.onChange=()->{pauseSource();if(isVideo){sourcePlayer=null;sourceSeeking=false;pendingSeek=-1;}};tools.add("Recorte",src);tools.add("Imagen",imagePanel);tools.add("Texto",textPanel,dialogue);tools.add("Capas",layerPanel.panel);tools.add("Sonido",audio);tools.add("Resultado",out);tools.onSelected=section->{if(section.equals("Capas"))layerPanel.enter();else layerPanel.leave();};tools.show("Recorte");tools.enableAll(false);ToolSections.footer(this,shell,preview,save);refreshVisualModes();Brand.styleSliders(root);
+        tools=new ToolSections(this,root);tools.onChange=()->{handler.removeCallbacks(trimScrub);pauseSource();};tools.add("Recorte",src);tools.add("Imagen",imagePanel);tools.add("Texto",textPanel,dialogue);tools.add("Capas",layerPanel.panel);tools.add("Sonido",audio);tools.add("Resultado",out);tools.onSelected=section->{if(section.equals("Capas"))layerPanel.enter();else layerPanel.leave();};tools.show("Recorte");tools.enableAll(false);ToolSections.footer(this,shell,preview,save);refreshVisualModes();Brand.styleSliders(root);
         inspect();
     }
     void saveDraft(){
@@ -264,12 +264,62 @@ public final class EditorActivity extends Activity {
                 final int dur=duration;Bitmap first=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),(dec,info,src)->{dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int w=info.getSize().getWidth(),hh=info.getSize().getHeight();float q=Math.min(1f,512f/Math.max(w,hh));dec.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(hh*q)));});runOnUiThread(()->{if(isDestroyed())return;sourceDrawable=d;sourceImage.setImageDrawable(d);if(d instanceof AnimatedImageDrawable a)a.start();if(dur>=200){hasAnimatedSource=true;configureTrim(dur);span.setProgress(Math.max(0,ClipTiming.maximumSource(dur,0,speedValue())-200));updateTrim(false);}sourceLabel.setText(gif?"GIF animado":webp?"WebP · "+(dur>0?seconds(dur)+" s":"imagen fija"):"Imagen");ready=true;preview.setEnabled(true);setVisualFrame(first,0);updateContextTools();restorePendingDraft();if(getIntent().getBooleanExtra("blank_canvas",false)&&!working)tools.show("Capas");});
             }else{
                 runOnUiThread(()->{if(isDestroyed())return;isVideo=true;sourceImage.setVisibility(View.GONE);video.setVisibility(View.VISIBLE);play.setVisibility(View.VISIBLE);play.setEnabled(false);playFull.setVisibility(View.VISIBLE);playFull.setEnabled(false);originalSeek.setVisibility(View.GONE);rangeTimeline.setVisibility(View.VISIBLE);rangeTimeline.zoomRow.setVisibility(View.VISIBLE);fineControls.setVisibility(View.GONE);
-                    video.setOnPreparedListener(mp->{sourcePlayer=mp;sourceSeeking=false;pendingSeek=-1;sourcePlaybackActive=false;sourcePlayRequested=false;mp.setOnSeekCompleteListener(this::sourceSeekComplete);sourceBuffering=false;mp.setOnInfoListener((player,what,extra)->{if(what==MediaPlayer.MEDIA_INFO_BUFFERING_START||what==MediaPlayer.MEDIA_INFO_BUFFERING_END){sourceBuffering=what==MediaPlayer.MEDIA_INFO_BUFFERING_START;sourceTickAt=android.os.SystemClock.elapsedRealtime();}return false;});mp.setVolume(1,1);int d=video.getDuration();if(d<200){sourceLabel.setText("Video demasiado corto");return;}hasAnimatedSource=true;if(total==0){int end=getIntent().getIntExtra("end_position_ms",0);configureTrim(ClipTiming.boundedEnd(d,end,200));if(end>=200){int length=Math.min(total-rangeStart,ClipTiming.maximumSource(total,rangeStart,speedValue()));start.setProgress(ClipTiming.trailingStart(total,length));updateTrim(true);span.setProgress(length-200);updateTrim(false);}else{int initial=Math.max(0,Math.min(d-200,getIntent().getIntExtra("initial_position_ms",0)));if(initial>0){start.setProgress(initial);updateTrim(true);}}}originalSeek.setMin(0);originalSeek.setMax(Math.max(rangeStart,total-1));originalSeek.setMin(rangeStart);originalSeek.setEnabled(true);ready=true;preview.setEnabled(true);play.setEnabled(true);playFull.setEnabled(true);sourceLabel.setText(getIntent().getIntExtra("end_position_ms",0)>0?"Tramo importado · "+precise(total-rangeStart)+" s": "Video · "+seconds(d)+" s");playFull.setText(getIntent().getIntExtra("end_position_ms",0)>0?"Reproducir tramo importado":"Reproducir original completo");updateContextTools();restorePendingDraft();rangeTimeline.initRange();showSourceAt(start.getProgress());});
-                    video.setOnCompletionListener(mp->{int end=fullPlayback?total:trimEnd();pauseSource();showSourceAt(Math.max(0,end-1));});
-                    video.setOnErrorListener((mp,what,extra)->{sourcePlayer=null;sourceSeeking=false;sourcePlaybackActive=false;sourcePlayRequested=false;sourceLabel.setText("No se pudo reproducir el original");ready=false;preview.setEnabled(false);return true;});video.setVideoURI(uri);
+                    video.getHolder().addCallback(new SurfaceHolder.Callback(){
+                        public void surfaceCreated(SurfaceHolder holder){if(isVideo)sourcePreparing=true;}
+                        public void surfaceChanged(SurfaceHolder holder,int format,int width,int height){}
+                        public void surfaceDestroyed(SurfaceHolder holder){
+                            // Only discard the player when its actual surface is released, never just because a tab changed.
+                            sourcePlayer=null;sourcePreparing=false;sourceSeeking=false;pendingSeek=-1;pauseSource();
+                        }
+                    });
+                    video.setOnPreparedListener(this::sourcePrepared);
+                    video.setOnCompletionListener(mp->{if(mp!=sourcePlayer||!sourcePlaybackActive)return;int end=fullPlayback?total:trimEnd();pauseSource();showSourceAt(Math.max(rangeStart,end-1));});
+                    video.setOnErrorListener((mp,what,extra)->{
+                        sourcePlayer=null;sourceSeeking=false;sourcePreparing=false;pauseSource();
+                        sourceLabel.setText("No se pudo reproducir el original. Volvé a tocar Reproducir.");
+                        if(total<200){ready=false;preview.setEnabled(false);}
+                        return true;
+                    });
+                    sourcePreparing=true;video.setVideoURI(uri);
                 });
             }
         }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())sourceLabel.setText("No se pudo abrir: "+e.getMessage());});}});
+    }
+    void sourcePrepared(MediaPlayer mp){
+        if(isDestroyed())return;
+        boolean first=total==0;
+        sourcePlayer=mp;sourceSeeking=false;sourcePreparing=false;sourcePlaybackActive=false;sourceBuffering=false;
+        handler.removeCallbacks(sourceSeekTimeout);
+        mp.setOnSeekCompleteListener(this::sourceSeekComplete);
+        mp.setOnInfoListener((player,what,extra)->{
+            if(player==sourcePlayer&&(what==MediaPlayer.MEDIA_INFO_BUFFERING_START||what==MediaPlayer.MEDIA_INFO_BUFFERING_END)){
+                sourceBuffering=what==MediaPlayer.MEDIA_INFO_BUFFERING_START;sourceTickAt=SystemClock.elapsedRealtime();
+            }
+            return false;
+        });
+        mp.setVolume(1,1);int d=video.getDuration();
+        if(d<200){pauseSource();sourceLabel.setText("Video demasiado corto");return;}
+        hasAnimatedSource=true;
+        if(first){
+            int end=getIntent().getIntExtra("end_position_ms",0);
+            configureTrim(ClipTiming.boundedEnd(d,end,200));
+            if(end>=200){
+                int length=Math.min(total-rangeStart,ClipTiming.maximumSource(total,rangeStart,speedValue()));
+                start.setProgress(ClipTiming.trailingStart(total,length));updateTrim(true);span.setProgress(length-200);updateTrim(false);
+            }else{
+                int initial=Math.max(0,Math.min(d-200,getIntent().getIntExtra("initial_position_ms",0)));
+                if(initial>0){start.setProgress(initial);updateTrim(true);}
+            }
+            originalSeek.setMin(0);originalSeek.setMax(Math.max(rangeStart,total-1));originalSeek.setMin(rangeStart);originalSeek.setEnabled(true);
+            ready=true;preview.setEnabled(!working);play.setEnabled(true);playFull.setEnabled(true);
+            updateContextTools();restorePendingDraft();rangeTimeline.initRange();
+        }
+        sourceLabel.setText(getIntent().getIntExtra("end_position_ms",0)>0?"Tramo importado · "+precise(total-rangeStart)+" s":"Video · "+seconds(d)+" s");
+        // A tap during re-prepare is queued, not lost. Do not reinitialize trim/draft on return.
+        if(pendingSeek>=0){dispatchSourceSeek();}
+        else if(tools!=null&&"Recorte".equals(tools.current)){
+            showSourceAt(first?start.getProgress():originalSeek.getProgress());
+        }
     }
     String seconds(int ms){return String.format(Locale.forLanguageTag("es-AR"),"%.1f",ms/1000f);}
     void configureTrim(int d){total=d;rangeStart=ClipTiming.clamp(getIntent().getIntExtra("range_start_ms",0),0,Math.max(0,d-200));changing=true;start.setMin(0);start.setMax(Math.max(rangeStart,d-200));start.setMin(rangeStart);start.setProgress(rangeStart);span.setMax(Math.max(0,ClipTiming.maximumSource(d,rangeStart,speedValue())-200));span.setProgress(Math.max(0,Math.min(2500,d-rangeStart)-200));changing=false;trim.setVisibility(View.VISIBLE);if(!isVideo){start.setVisibility(View.VISIBLE);span.setVisibility(View.VISIBLE);}updateTrim(false);}
@@ -340,35 +390,81 @@ public final class EditorActivity extends Activity {
     void updateTrim(boolean fromStart){if(total<200)return;changing=true;int length=span.getProgress()+200;span.setMax(Math.max(0,ClipTiming.maximumSource(total,start.getProgress(),speedValue())-200));span.setProgress(Math.max(0,Math.min(length-200,span.getMax())));startLabel.setText("Inicio: "+precise(start.getProgress())+" s");spanLabel.setText("Fin: "+precise(trimEnd())+" s · Tramo: "+precise(span.getProgress()+200)+" s · Sticker: "+precise(finalDuration())+" s");changing=false;if(rangeTimeline!=null)rangeTimeline.invalidate();refreshTimeline();refreshAudio();}
     final Runnable trimScrub=()->{if(trimSeek>=0)showSourceAt(trimSeek);};
     void queueTrimSeek(int ms){if(!ready)return;trimSeek=ms;handler.removeCallbacks(trimScrub);handler.postDelayed(trimScrub,70);}
-    void pauseSource(){sourcePlaybackActive=false;sourcePlayRequested=false;handler.removeCallbacks(stopAtEnd);if(isVideo&&video.isPlaying())video.pause();if(play!=null)play.setText("Reproducir tramo");if(playFull!=null)playFull.setText(getIntent().getIntExtra("end_position_ms",0)>=200?"Reproducir tramo importado":"Reproducir original completo");}
+    boolean sourceTab(){return editorVisible&&tools!=null&&"Recorte".equals(tools.current);}
+    void sourceButtons(){
+        if(play!=null)play.setText("Reproducir tramo");
+        if(playFull!=null)playFull.setText(getIntent().getIntExtra("end_position_ms",0)>=200?"Reproducir tramo importado":"Reproducir original completo");
+    }
+    void pauseSource(){
+        sourcePlaybackActive=false;sourcePlayRequested=false;pendingSeek=-1;
+        handler.removeCallbacks(stopAtEnd);handler.removeCallbacks(sourceSeekTimeout);
+        if(isVideo&&video!=null)try{video.pause();}catch(RuntimeException ignored){}
+        sourceButtons();
+    }
     void showSourceAt(int ms){if(!ready||total<200)return;pauseSource();ms=Math.max(rangeStart,Math.min(total-1,ms));if(!originalDragging){sourcePosition.setText("Original: "+precise(ms)+" / "+precise(total)+" s");if(isVideo){originalSeek.setProgress(ms);if(rangeTimeline!=null)rangeTimeline.invalidate();}}if(isVideo){requestSourceSeek(ms,false);requestVisualFrame(ms);}else if(hasAnimatedSource)seekImageAt(ms);}
     void requestSourceSeek(int ms,boolean playAfter){
-        if(sourcePlayer==null)return;pendingSeek=Math.max(rangeStart,Math.min(total-1,ms));sourcePlayRequested=playAfter;if(!sourceSeeking)dispatchSourceSeek();
+        pendingSeek=Math.max(rangeStart,Math.min(total-1,ms));sourcePlayRequested=playAfter;
+        if(!sourceTab())return;
+        if(sourcePlayer==null){
+            if(playAfter)sourcePosition.setText("Preparando original…");
+            if(!sourcePreparing&&video.getHolder().getSurface().isValid())reopenSource();
+            if(playAfter)armSourceTimeout();
+        }else if(!sourceSeeking)dispatchSourceSeek();
+        else armSourceTimeout();
     }
-    void dispatchSourceSeek(){if(sourcePlayer==null||pendingSeek<0)return;int target=pendingSeek;pendingSeek=-1;sourceSeeking=true;try{sourcePlayer.seekTo(target,MediaPlayer.SEEK_CLOSEST);}catch(Exception ex){sourceSeeking=false;sourcePlayRequested=false;sourcePlaybackActive=false;play.setText("Reproducir tramo");playFull.setText(getIntent().getIntExtra("end_position_ms",0)>=200?"Reproducir tramo importado":"Reproducir original completo");sourcePosition.setText("No se pudo mostrar ese instante del video");}}
+    void armSourceTimeout(){handler.removeCallbacks(sourceSeekTimeout);handler.postDelayed(sourceSeekTimeout,2500);}
+    final Runnable sourceSeekTimeout=()->{
+        if(!sourceTab()||(!sourceSeeking&&!sourcePlayRequested))return;
+        if(sourcePlayRequested&&!sourceRetried){
+            sourceRetried=true;pendingSeek=playFrom;sourcePosition.setText("Recuperando reproducción…");reopenSource();armSourceTimeout();
+        }else{
+            // Discard the stuck native seek, so the next tap starts with a fresh player.
+            boolean wantedPlay=sourcePlayRequested;sourceSeeking=false;sourcePlayer=null;sourcePreparing=false;pauseSource();
+            if(wantedPlay)sourcePosition.setText("El original no respondió. Tocá Reproducir para reintentar.");
+        }
+    };
+    void reopenSource(){
+        if(!sourceTab()||!video.getHolder().getSurface().isValid())return;
+        sourcePlayer=null;sourceSeeking=false;sourcePreparing=true;
+        try{video.setVideoURI(uri);}catch(RuntimeException ex){sourcePreparing=false;pauseSource();sourcePosition.setText("No se pudo abrir el original. Reintentá.");}
+    }
+    void dispatchSourceSeek(){
+        if(sourcePlayer==null||pendingSeek<0||!sourceTab())return;
+        int target=pendingSeek;pendingSeek=-1;sourceSeeking=true;
+        try{
+            // A same-position seek need not produce a callback on every device.
+            if(Math.abs(sourcePlayer.getCurrentPosition()-target)<=12){sourceSeekComplete(sourcePlayer);return;}
+            sourcePlayer.seekTo(target,MediaPlayer.SEEK_CLOSEST);armSourceTimeout();
+        }catch(RuntimeException ex){
+            sourceSeeking=false;pendingSeek=target;reopenSource();if(sourcePlayRequested)armSourceTimeout();
+        }
+    }
     void sourceSeekComplete(MediaPlayer mp){
-        if(mp!=sourcePlayer||isDestroyed())return;sourceSeeking=false;
+        if(mp!=sourcePlayer||isDestroyed())return;
+        handler.removeCallbacks(sourceSeekTimeout);sourceSeeking=false;
+        if(!sourceTab()){pendingSeek=-1;sourcePlayRequested=false;return;}
         if(pendingSeek>=0){dispatchSourceSeek();return;}
-        if(sourcePlayRequested&&editorVisible){
+        if(sourcePlayRequested){
             sourcePlayRequested=false;sourcePlaybackActive=true;lastSourcePosition=playFrom;sourceBuffering=false;
             try{
+                // Native player starts at 1×; export speed never affects the original.
                 video.start();
-                // Source playback always uses real time; the speed selector is for export only.
-                mp.setPlaybackParams(new android.media.PlaybackParams().setSpeed(1f).setPitch(1f));
-                playStartedAt=android.os.SystemClock.elapsedRealtime();sourceTickAt=playStartedAt;sourcePlayingMs=0;sourceLastReport=playFrom;sourceLastReportAt=0;sourcePosition.setText("Original: "+precise(playFrom)+" / "+precise(total)+" s");originalSeek.setProgress(playFrom);
-                (fullPlayback?playFull:play).setText("Pausar");handler.removeCallbacks(stopAtEnd);handler.postDelayed(stopAtEnd,100);
-            }catch(RuntimeException ex){pauseSource();sourcePosition.setText("No se pudo iniciar la reproducción normal");}
-        }else sourcePlayRequested=false;
+                playStartedAt=SystemClock.elapsedRealtime();sourceTickAt=playStartedAt;sourcePlayingMs=0;sourceLastReport=playFrom;sourceLastReportAt=0;
+                sourcePosition.setText("Original: "+precise(playFrom)+" / "+precise(total)+" s");originalSeek.setProgress(playFrom);
+                sourceButtons();(fullPlayback?playFull:play).setText("Pausar");handler.removeCallbacks(stopAtEnd);handler.postDelayed(stopAtEnd,100);
+            }catch(RuntimeException ex){pauseSource();sourcePosition.setText("No se pudo iniciar la reproducción normal. Reintentá.");}
+        }
     }
     final Runnable stopAtEnd=new Runnable(){public void run(){
         if(!sourcePlaybackActive||!editorVisible||!isVideo)return;
-        if(sourcePlayer==null)return;
+        if(sourcePlayer==null){pauseSource();return;}
         long now=android.os.SystemClock.elapsedRealtime();
         boolean running=!sourceBuffering&&video.isPlaying();
         if(running)sourcePlayingMs+=Math.max(0,now-sourceTickAt);
         sourceTickAt=now;
         int at=video.getCurrentPosition();
-        if(at!=sourceLastReport){sourceLastReport=at;sourceLastReportAt=sourcePlayingMs;}
+        if(at!=sourceLastReport){sourceLastReport=at;sourceLastReportAt=sourcePlayingMs;playStartedAt=now;}
+        if(now-playStartedAt>4500){pauseSource();sourcePosition.setText("La reproducción no avanzó. Tocá Reproducir para reintentar.");return;}
         // Keep the stop guard independent of the on-screen clock.
         // A stale position after a seek must not end a freshly started segment.
         if(at>=playUntil-15&&sourcePlayingMs>=Math.max(0,playUntil-playFrom-100)){
@@ -391,8 +487,9 @@ public final class EditorActivity extends Activity {
         if(!ready||!isVideo||working)return;
         handler.removeCallbacks(trimScrub);stopSound();
         if(sourcePlaybackActive||sourcePlayRequested||video.isPlaying()){pauseSource();return;}
+        sourceRetried=false;sourceButtons();
         fullPlayback=full;playFrom=full?Math.min(originalSeek.getProgress(),Math.max(0,total-200)):start.getProgress();playUntil=full?total:trimEnd();
-        if(full&&playFrom>=total-200)playFrom=rangeStart;
+        if(full&&originalSeek.getProgress()>=total-200)playFrom=rangeStart;
         sourcePosition.setText("Desde "+precise(playFrom)+" s · "+(full?"Original":"Tramo"));
         (full?playFull:play).setText("Pausar");requestSourceSeek(playFrom,true);
     }
@@ -609,7 +706,7 @@ public final class EditorActivity extends Activity {
             runOnUiThread(()->{if(isDestroyed())return;working=false;preview.setEnabled(ready);if(revision!=rev){status.setText("Los ajustes cambiaron. Generá otra vista previa.");return;}
                 if(resultDrawable instanceof Animatable a)a.stop();resultDrawable=d;prepared=rendered;result=null;resultSound=audioBytes;
                 listenSound.setEnabled(audioBytes!=null);output.setImageDrawable(d);if(editorVisible)d.start();
-                status.setText("Vista rápida · "+elapsed+" · 512 × 512"+(rendered.size()>1?" · "+rendered.size()+" cuadros":"")+(audioBytes==null?"":" · Con sonido")+"\nLa compresión final se realiza al guardar. Podés comprobarla antes.");
+                status.setText("Vista rápida · "+(rendered.size()>1?precise(Workshop.duration(rendered))+" s de sticker · ":"")+"Generada en "+elapsed+" · 512 × 512"+(rendered.size()>1?" · "+rendered.size()+" cuadros":"")+(audioBytes==null?"":" · Con sonido")+"\nLa compresión final se realiza al guardar. Podés comprobarla antes.");
                 save.setEnabled(true);checkFinal.setEnabled(true);
             });
         }catch(Exception|OutOfMemoryError e){renderFailed(rev,e);}});
@@ -636,7 +733,7 @@ public final class EditorActivity extends Activity {
                 runOnUiThread(()->{if(isDestroyed())return;working=false;preview.setEnabled(ready);if(revision!=rev){status.setText("Los ajustes cambiaron. Generá otra vista previa.");return;}
                     if(resultDrawable instanceof Animatable a)a.stop();resultDrawable=d;result=b;prepared=null;output.setImageDrawable(d);
                     if(editorVisible)d.start();
-                    status.setText("Resultado final · "+(b.length/1024)+" KB · "+elapsed+" · 512 × 512"+(framesToEncode!=null&&framesToEncode.size()>1?" · "+framesToEncode.size()+" cuadros conservados":"")+(encoded.detail()<Workshop.SIZE?" · Detalle optimizado, movimiento intacto":"")+(d.displayDetail()<Workshop.SIZE?" · Vista reducida por memoria":"")+(audioBytes==null?"":" · Con sonido"));save.setEnabled(true);
+                    status.setText("Resultado final · "+(b.length/1024)+" KB · "+(framesToEncode!=null&&framesToEncode.size()>1?precise(Workshop.duration(framesToEncode))+" s de sticker · ":"")+"Generado en "+elapsed+" · 512 × 512"+(framesToEncode!=null&&framesToEncode.size()>1?" · "+framesToEncode.size()+" cuadros conservados":"")+(encoded.detail()<Workshop.SIZE?" · Detalle optimizado, movimiento intacto":"")+(d.displayDetail()<Workshop.SIZE?" · Vista reducida por memoria":"")+(audioBytes==null?"":" · Con sonido"));save.setEnabled(true);
                 });
             }
         }catch(Exception|OutOfMemoryError e){renderFailed(rev,e);}});

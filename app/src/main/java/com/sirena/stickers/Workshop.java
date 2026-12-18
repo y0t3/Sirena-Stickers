@@ -100,18 +100,29 @@ final class Workshop {
         return new Clip(frames,w,h);
     }
     static Clip video(Context c,Uri uri,int startMs,int durationMs)throws Exception{
+        // Release the metadata reader before allocating a sequential decoder.
+        MediaMetadataRetriever metadata=new MediaMetadataRetriever();long total;
+        try{metadata.setDataSource(c,uri);total=Long.parseLong(metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));}
+        finally{metadata.release();}
+        long end=Math.min(total,startMs+(long)durationMs);
+        if(end-startMs<200)throw new IOException("El video no tiene suficiente duración en ese tramo");
+        // Prefer sequential PTS-based decoding. Some Android codecs return repeated
+        // or stale images on repeated OPTION_CLOSEST random seeks.
+        try{return VideoFrames.read(c,uri,startMs,(int)(end-startMs));}
+        catch(InterruptedException e){throw e;}
+        catch(Exception e){android.util.Log.w("Y0sTick3r","Decodificación secuencial no disponible; usando lector del sistema",e);}
         MediaMetadataRetriever m=new MediaMetadataRetriever();ArrayList<Frame> frames=new ArrayList<>();
         try{
-            m.setDataSource(c,uri);long total=Long.parseLong(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));long end=Math.min(total,startMs+(long)durationMs);
-            if(end-startMs<200)throw new IOException("El video no tiene suficiente duración en ese tramo");
+            m.setDataSource(c,uri);
             int[] times=FrameTiming.balanced((int)(end-startMs),60,50);long t=startMs;
             for(int ms:times){
+                if(Thread.currentThread().isInterrupted())throw new InterruptedException();
                 Bitmap b=m.getScaledFrameAtTime(t*1000,MediaMetadataRetriever.OPTION_CLOSEST,SIZE,SIZE);
                 if(b==null)throw new IOException("No se pudo leer un fotograma");
                 frames.add(new Frame(fit(b,SIZE),ms));t+=ms;
             }
             return new Clip(frames,frames.get(0).image().getWidth(),frames.get(0).image().getHeight());
-        }catch(Exception e){for(Frame f:frames)f.image().recycle();throw e;}finally{m.release();}
+        }catch(Exception|OutOfMemoryError e){for(Frame f:frames)f.image().recycle();throw e;}finally{m.release();}
     }
     static Bitmap keyed(Bitmap b,boolean green){
         Bitmap out=b.copy(Bitmap.Config.ARGB_8888,true);
