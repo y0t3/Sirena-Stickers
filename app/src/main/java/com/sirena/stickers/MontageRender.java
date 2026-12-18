@@ -10,7 +10,7 @@ import java.util.function.Consumer;
 
 /** Assemble a private, editable source. No WhatsApp size compression at this stage. */
 final class MontageRender {
-    record Part(Uri uri,String title,int start,int length,boolean sound){}
+    record Part(Uri uri,String title,int start,int length,boolean sound,boolean sticker,Uri soundtrack){}
     record Output(File image,File audio,int duration,int frames){}
     static Output create(Context c,List<Part> parts,Consumer<String> progress)throws Exception{
         int[] lengths=parts.stream().mapToInt(Part::length).toArray();
@@ -32,32 +32,30 @@ final class MontageRender {
             for(int j=0;j<parts.size();j++){
                 if(Thread.currentThread().isInterrupted())throw new InterruptedException();
                 Part p=parts.get(j);progress.accept("Uniendo clip "+(j+1)+" de "+parts.size()+"…");
-                Workshop.Clip clip=Workshop.video(c,p.uri(),p.start(),p.length(),budgets[j]);
+                Workshop.Clip clip=p.sticker()?MontageAssets.frames(c,p.uri(),p.start(),p.length(),512):Workshop.video(c,p.uri(),p.start(),p.length(),budgets[j]);
                 try{
                     int[] intervals=clip.frames().stream().mapToInt(Workshop.Frame::ms).toArray();
                     int actual=Arrays.stream(intervals).sum();
                     if(actual!=p.length())throw new IOException("Cambió la duración del clip "+(j+1)+". Volvé a elegir su tramo.");
                     // Each segment keeps its own aspect ratio in a transparent square.
                     int[] times=FrameTiming.preserve(intervals);
-                    for(int k=0;k<times.length;k++){
-                        Bitmap frame=clip.frames().get(k).image();
+                    List<MotionSampling.Sample> plan=times.length==1?Collections.singletonList(new MotionSampling.Sample(0,times[0])):MotionSampling.plan(times,budgets[j]);
+                    for(MotionSampling.Sample sample:plan){
+                        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+                        Bitmap frame=clip.frames().get(sample.source()).image();
                         float scale=512f/Math.max(frame.getWidth(),frame.getHeight());
                         float w=frame.getWidth()*scale,h=frame.getHeight()*scale;
                         canvas.eraseColor(Color.TRANSPARENT);
                         draw.drawBitmap(frame,null,new RectF((512-w)/2,(512-h)/2,(512+w)/2,(512+h)/2),paint);
-                        ByteArrayOutputStream data=new ByteArrayOutputStream();
-                        Workshop.number(data,0,6);Workshop.number(data,511,3);Workshop.number(data,511,3);
-                        Workshop.number(data,times[k],3);data.write(2);
-                        Workshop.put(data,Workshop.payload(Workshop.still(canvas,86)));
-                        Workshop.put(body,Workshop.chunk("ANMF",data.toByteArray()));
-                        if(body.size()>19*1024*1024)throw new IOException("El montaje es demasiado pesado. Probá tramos más cortos.");
+                        MontageAssets.appendFrame(body,canvas,sample.ms());
                         count++;
                     }
                 }finally{Workshop.release(clip);}
-                if(p.sound()&&hasAudio(c,p.uri())){
+                Uri audioSource=p.sticker()?p.soundtrack():p.uri();
+                if(p.sound()&&audioSource!=null&&hasAudio(c,audioSource)){
                     progress.accept("Uniendo sonido · clip "+(j+1)+"…");
                     short[] samples;
-                    try{samples=StickerSound.decode(c,p.uri(),p.start(),p.length());}
+                    try{samples=StickerSound.decode(c,audioSource,p.start(),p.length());}
                     catch(IOException ex){
                         if("No hay audio en el tramo elegido".equals(ex.getMessage()))samples=null;
                         else throw new IOException("No se pudo leer el sonido del clip "+(j+1)+". Podés silenciarlo y reintentar.",ex);

@@ -1,3 +1,10 @@
+## v2.18.0 — Montaje desde la biblioteca y copia integral
+- Crear > Montaje · Videos y stickers > Agregar clip ofrece Galería, Mis stickers y Borradores. Búsqueda por nombre, miniaturas de stickers, edición opcional de copias y previsualización del proyecto en su editor de medios o texto. Usar en montaje devuelve una composición temporal sin modificar el original. Se mantienen 2 a 5 clips y hasta 10 segundos en total.
+- Recorte de WebP animados, duración de imágenes fijas, audio independiente y transparencia. Los clips que llegan del editor se preparan sin forzar la compresión final de WhatsApp. Los borradores del resultado conservan el montaje unido y su sonido.
+- Mis stickers > Copia de seguridad. ZIP local sin contraseña con stickers, packs (incluidas posiciones estables, versión y portada), audios, favoritos, calidad de descarga y borradores guardados con originales, cortes y capas. No incluye caché, modelos, descargas transitorias ni la instalación de packs en WhatsApp. La aplicación no sube el archivo a un servidor.
+- Importación en un área temporal con verificación de índice SHA-256, referencias, tipos, espacio y límites. Se muestra una vista previa para confirmar. Se agregan solo IDs faltantes, conservando los elementos actuales y la preferencia de descarga si ya estaba definida. Ante errores al instalar se revierten los archivos recién movidos. No se reemplaza contenido de la biblioteca.
+- Pruebas JVM de transporte ZIP, integridad, rutas, tamaños, duplicados y reversión. Validar los selectores, reproducción y migración entre celulares en Android físico.
+
 ## v2.17.0 — Montaje secuencial
 - Crear > Combinar videos: de 2 a 5 clips, recortes con fotogramas, manijas y arrastre del intervalo, acercar/alejar y recorrido por todo el original. Reordenar, quitar y conservar/silenciar el audio de cada clip. Límite total de 10 s.
 - Vista previa del montaje antes de abrir el editor normal. Fuente WebP intermedia de 512 × 512 sin aplicar el límite final de 500 KB, con aspecto individual conservado y espacio restante transparente. Reloj exacto por tramo y presupuesto de muestreo dependiente de memoria. Cortes directos, sin transiciones.

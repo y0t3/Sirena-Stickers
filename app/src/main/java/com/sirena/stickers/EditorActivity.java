@@ -186,7 +186,10 @@ public final class EditorActivity extends Activity {
         cursor.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar bar,int ms,boolean user){refreshCursor();}public void onStartTrackingTouch(SeekBar bar){pauseSource();}public void onStopTrackingTouch(SeekBar bar){seekSource();}});
         refreshTimeline();
         SeekBar.OnSeekBarChangeListener cropListener=new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int n,boolean user){if(user)invalidatePreview();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}};for(SeekBar bar:new SeekBar[]{zoom,cropX,cropY})bar.setOnSeekBarChangeListener(cropListener);
-        layerPanel=new LayerPanel(this,root);root.removeAllViews();ToolSections.header(this,root,"Editar sticker",this::finish,this::saveDraft);root.addView(canvasPanel,ToolSections.spaced(this,0,12));
+        layerPanel=new LayerPanel(this,root);root.removeAllViews();if(MontageAssets.picking(this)){
+            ToolSections.header(this,root,"Editar para el montaje",this::finish);
+            save.setText("Usar en montaje");checkFinal.setVisibility(View.GONE);
+        }else ToolSections.header(this,root,"Editar sticker",this::finish,this::saveDraft);root.addView(canvasPanel,ToolSections.spaced(this,0,12));
         tools=new ToolSections(this,root);tools.onChange=()->{handler.removeCallbacks(trimScrub);pauseSource();};tools.add("Recorte",src);tools.add("Imagen",imagePanel);tools.add("Texto",textPanel,dialogue);tools.add("Capas",layerPanel.panel);tools.add("Sonido",audio);tools.add("Resultado",out);tools.onSelected=section->{if(section.equals("Capas"))layerPanel.enter();else layerPanel.leave();};tools.show("Recorte");tools.enableAll(false);ToolSections.footer(this,shell,preview,save);refreshVisualModes();Brand.styleSliders(root);
         inspect();
     }
@@ -775,8 +778,9 @@ public final class EditorActivity extends Activity {
         if(!hasPreview()||working)return;final byte[] existing=result, audioBytes=resultSound;final List<Workshop.Frame> framesToEncode=prepared;
         String n=name.getText().toString().trim();if(n.isEmpty())n=phrase.getText().toString().trim();if(n.isEmpty()&&!cues.isEmpty())n=cues.get(0).text();if(n.isEmpty())n="Sticker";final String label=n;
         final int rev=revision;final long began=SystemClock.elapsedRealtime();
-        working=true;save.setEnabled(false);preview.setEnabled(false);checkFinal.setEnabled(false);stopSound();status.setText(existing!=null?"Guardando…":"Comprimiendo sticker para WhatsApp…");
+        working=true;save.setEnabled(false);preview.setEnabled(false);checkFinal.setEnabled(false);stopSound();status.setText(MontageAssets.picking(this)?"Preparando clip…":existing!=null?"Guardando…":"Comprimiendo sticker para WhatsApp…");
         worker.execute(()->{try{
+            if(store&&MontageAssets.picking(this)){MontageAssets.deliver(this,label,existing,framesToEncode,audioBytes);return;}
             Workshop.MotionEncoding encoded=existing!=null?new Workshop.MotionEncoding(existing,Workshop.SIZE):Workshop.encodeMotion(framesToEncode,stage->renderStatus(rev,stage));byte[] b=encoded.bytes();
             if(store){
                 SingleStore.save(this,label,b,audioBytes);

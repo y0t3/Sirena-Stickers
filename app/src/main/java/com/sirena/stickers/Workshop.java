@@ -43,7 +43,7 @@ final class Workshop {
     }
     static Clip webp(byte[] bytes)throws Exception{return webp(bytes,0,10000);}
     static Clip webp(byte[] bytes,int startMs,int durationMs)throws Exception{return webp(bytes,startMs,durationMs,0);}
-    private static Clip webp(byte[] bytes,int startMs,int durationMs,int exactSide)throws Exception{
+    static Clip webp(byte[] bytes,int startMs,int durationMs,int exactSide)throws Exception{
         boolean exact=exactSide>0;
         if(bytes.length<20||!tag(bytes,0,"RIFF")||!tag(bytes,8,"WEBP")||PackStore.u32(bytes,4)+8!=bytes.length)throw new IOException("WebP inválido");
         int w=0,h=0;for(int i=12;i+8<=bytes.length;){int n=u32(bytes,i+4);long end=i+8L+n;if(end>bytes.length)throw new IOException("WebP dañado");if(tag(bytes,i,"VP8X")&&n>=10){w=le(bytes,i+12)+1;h=le(bytes,i+15)+1;break;}i=(int)(end+(n&1));}

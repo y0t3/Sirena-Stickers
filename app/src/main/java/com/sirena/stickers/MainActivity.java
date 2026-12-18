@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
         content.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(content,14);heading("¿Qué hacemos hoy?","Tu laboratorio de memes.");
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Desde galería","Fotos, videos, GIF y stickers",Brand.CYAN,v->workshopOptions("*/*"));tile(r,"↗","Desde Internet","Navegador y enlaces",Brand.PINK,v->linkDialog(""));content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"📷","Cámara","Foto o video",Brand.YELLOW,v->chooseCamera());tile(r2,"T","Solo texto","Frases y memes",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class)));content.addView(r2);space(content,14);
-        fullButton("Combinar videos · Montaje",Brand.CYAN,Brand.INK,v->startActivity(new Intent(this,MontageActivity.class)));fullButton("Composición libre · Capas",Brand.VIOLET,WHITE,v->blankComposition());fullButton("Borradores",CARD,WHITE,v->{page=3;render();});TextView footer=text("Y0sTick3r · by Guiy0t3"+installedVersion(),12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        fullButton("Montaje · Videos y stickers",Brand.CYAN,Brand.INK,v->startActivity(new Intent(this,MontageActivity.class)));fullButton("Composición libre · Capas",Brand.VIOLET,WHITE,v->blankComposition());fullButton("Borradores",CARD,WHITE,v->{page=3;render();});TextView footer=text("Y0sTick3r · by Guiy0t3"+installedVersion(),12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
     }
     void blankComposition(){
         if(busy)return;
@@ -118,7 +118,11 @@ public class MainActivity extends Activity {
         List<SingleStore.Item> singles=SingleStore.list(this);heading("Mis stickers",singles.size()+" creaciones");
         LinearLayout quick=new LinearLayout(this);quick.setGravity(Gravity.CENTER_VERTICAL);
         Button pack=button("+ Armar pack",v->chooseSingles());Brand.action(pack,Brand.YELLOW,Brand.INK);pack.setEnabled(!busy&&!singles.isEmpty());quick.addView(pack,new LinearLayout.LayoutParams(0,dp(48),1));
-        Button media=button("Mis audios",v->resources());Brand.action(media,CARD,WHITE);media.setEnabled(!busy);LinearLayout.LayoutParams ml=new LinearLayout.LayoutParams(0,dp(48),1);ml.setMarginStart(dp(8));quick.addView(media,ml);content.addView(quick);space(content,8);fullButton("Borradores · "+DraftStore.list(this).size(),CARD,WHITE,v->{page=3;render();});space(content,4);
+        Button media=button("Mis audios",v->resources());Brand.action(media,CARD,WHITE);media.setEnabled(!busy);LinearLayout.LayoutParams ml=new LinearLayout.LayoutParams(0,dp(48),1);ml.setMarginStart(dp(8));quick.addView(media,ml);content.addView(quick);space(content,8);LinearLayout library=new LinearLayout(this);
+        Button drafts=button("Borradores · "+DraftStore.list(this).size(),v->{page=3;render();});Brand.action(drafts,CARD,WHITE);drafts.setEnabled(!busy);
+        Button backup=button("Copia de seguridad",v->startActivity(new Intent(this,BackupActivity.class)));Brand.action(backup,CARD,Brand.CYAN);backup.setEnabled(!busy);
+        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);bp.setMarginStart(dp(8));drafts.setMinimumHeight(dp(52));backup.setMinimumHeight(dp(52));
+        library.addView(drafts,new LinearLayout.LayoutParams(0,-2,1));library.addView(backup,bp);content.addView(library);space(content,12);
         if(singles.isEmpty()){content.addView(text("Todavía no hay stickers. ¡Creá el primero!",16,MUTED,false));space(content,10);fullButton("Crear sticker",Brand.VIOLET,WHITE,v->{page=0;render();});return;}
         EditText query=new EditText(this);Brand.field(query);query.setSingleLine(true);query.setHint("Buscar por nombre…");query.setText(galleryQuery);query.setEnabled(!busy);content.addView(query,ToolSections.spaced(this,0,9));
         HorizontalScrollView filterScroll=new HorizontalScrollView(this);filterScroll.setHorizontalScrollBarEnabled(false);

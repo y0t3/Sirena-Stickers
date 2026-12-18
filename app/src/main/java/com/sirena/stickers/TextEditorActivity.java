@@ -88,7 +88,10 @@ public final class TextEditorActivity extends Activity {
         for(CheckBox b:new CheckBox[]{border,depth,shadow})b.setOnCheckedChangeListener((v,c)->{showStrengths();invalidateResult();});
         SeekBar.OnSeekBarChangeListener slider=new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){updateLabels();if(user)invalidateResult();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}};
         for(SeekBar b:new SeekBar[]{size,duration,borderStrength,depthStrength,shadowStrength})b.setOnSeekBarChangeListener(slider);updateLabels();showStrengths();
-        root.removeAllViews();ToolSections.header(this,root,"Solo texto",this::finish,this::saveDraft);ToolSections.detach(preview);LinearLayout canvasPanel=panel(root,"Lienzo");canvasPanel.addView(label("Área final · 512 × 512",14,Brand.CYAN));space(canvasPanel,6);
+        root.removeAllViews();if(MontageAssets.picking(this)){
+            ToolSections.header(this,root,"Editar para el montaje",this::finish);
+            save.setText("Usar en montaje");checkFinal.setVisibility(View.GONE);
+        }else ToolSections.header(this,root,"Solo texto",this::finish,this::saveDraft);ToolSections.detach(preview);LinearLayout canvasPanel=panel(root,"Lienzo");canvasPanel.addView(label("Área final · 512 × 512",14,Brand.CYAN));space(canvasPanel,6);
         LinearLayout.LayoutParams liveSize=new LinearLayout.LayoutParams(-1,-2);liveSize.gravity=Gravity.CENTER_HORIZONTAL;canvasPanel.addView(preview,liveSize);
         space(canvasPanel,7);canvasPanel.addView(label("Arrastrá el texto y pellizcá para cambiar su tamaño.",12,MUTED));
         button(canvasPanel,"Centrar y restablecer tamaño",v->{if(working)return;lastPosition=1;position.setSelection(1);centerX=Float.NaN;centerY=Float.NaN;freeZoom=1;size.setProgress(58);updateLabels();invalidateResult();});
@@ -208,8 +211,9 @@ public final class TextEditorActivity extends Activity {
         if(working||recording||!hasPreview())return;final byte[] existing=result,audio=resultSound;final List<Workshop.Frame> frames=prepared;
         String n=name.getText().toString().trim();if(n.isEmpty())n=phrase.getText().toString().trim().replace('\n',' ');if(n.length()>128)n=n.substring(0,128);final String label=n;
         final int rev=revision;long began=SystemClock.elapsedRealtime();
-        working=true;generate.setEnabled(false);save.setEnabled(false);checkFinal.setEnabled(false);player.stop();status.setText(existing==null?"Comprimiendo sticker para WhatsApp…":"Guardando…");
+        working=true;generate.setEnabled(false);save.setEnabled(false);checkFinal.setEnabled(false);player.stop();status.setText(MontageAssets.picking(this)?"Preparando clip…":existing==null?"Comprimiendo sticker para WhatsApp…":"Guardando…");
         worker.execute(()->{try{
+            if(store&&MontageAssets.picking(this)){MontageAssets.deliver(this,label,existing,frames,audio);return;}
             Workshop.MotionEncoding encoded=existing!=null?new Workshop.MotionEncoding(existing,Workshop.SIZE):Workshop.encodeMotion(frames,stage->runOnUiThread(()->{if(!isDestroyed()&&working&&revision==rev)status.setText(stage);}));byte[] bytes=encoded.bytes();
             if(store){SingleStore.save(this,label,bytes,audio);runOnUiThread(()->{if(!isDestroyed()){Toast.makeText(this,"Sticker guardado · "+PerfTime.seconds(began),Toast.LENGTH_SHORT).show();finish();}});}
             else{
