@@ -724,7 +724,7 @@ public final class EditorActivity extends Activity {
         final int rev=revision;final long began=SystemClock.elapsedRealtime();
         working=true;save.setEnabled(false);preview.setEnabled(false);checkFinal.setEnabled(false);stopSound();status.setText(existing!=null?"Guardando…":"Comprimiendo sticker para WhatsApp…");
         worker.execute(()->{try{
-            Workshop.MotionEncoding encoded=existing!=null?new Workshop.MotionEncoding(existing,Workshop.SIZE):Workshop.encodeMotion(framesToEncode);byte[] b=encoded.bytes();
+            Workshop.MotionEncoding encoded=existing!=null?new Workshop.MotionEncoding(existing,Workshop.SIZE):Workshop.encodeMotion(framesToEncode,stage->renderStatus(rev,stage));byte[] b=encoded.bytes();
             if(store){
                 SingleStore.save(this,label,b,audioBytes);
                 runOnUiThread(()->{if(!isDestroyed()){Toast.makeText(this,"Sticker guardado · "+PerfTime.seconds(began),Toast.LENGTH_SHORT).show();finish();}});
@@ -733,7 +733,7 @@ public final class EditorActivity extends Activity {
                 runOnUiThread(()->{if(isDestroyed())return;working=false;preview.setEnabled(ready);if(revision!=rev){status.setText("Los ajustes cambiaron. Generá otra vista previa.");return;}
                     if(resultDrawable instanceof Animatable a)a.stop();resultDrawable=d;result=b;prepared=null;output.setImageDrawable(d);
                     if(editorVisible)d.start();
-                    status.setText("Resultado final · "+(b.length/1024)+" KB · "+(framesToEncode!=null&&framesToEncode.size()>1?precise(Workshop.duration(framesToEncode))+" s de sticker · ":"")+"Generado en "+elapsed+" · 512 × 512"+(framesToEncode!=null&&framesToEncode.size()>1?" · "+framesToEncode.size()+" cuadros conservados":"")+(encoded.detail()<Workshop.SIZE?" · Detalle optimizado, movimiento intacto":"")+(d.displayDetail()<Workshop.SIZE?" · Vista reducida por memoria":"")+(audioBytes==null?"":" · Con sonido"));save.setEnabled(true);
+                    status.setText("Resultado final · "+(b.length/1024)+" KB · "+(framesToEncode!=null&&framesToEncode.size()>1?precise(Workshop.duration(framesToEncode))+" s de sticker · ":"")+"Generado en "+elapsed+" · 512 × 512"+(framesToEncode!=null&&framesToEncode.size()>1?" · "+encoded.frames()+"/"+framesToEncode.size()+" cuadros":"")+(encoded.detail()<Workshop.SIZE?" · Detalle optimizado":"")+(framesToEncode!=null&&encoded.frames()<framesToEncode.size()?" · Duración intacta":"")+(d.displayDetail()<Workshop.SIZE?" · Vista reducida por memoria":"")+(audioBytes==null?"":" · Con sonido"));save.setEnabled(true);
                 });
             }
         }catch(Exception|OutOfMemoryError e){renderFailed(rev,e);}});

@@ -210,14 +210,14 @@ public final class TextEditorActivity extends Activity {
         final int rev=revision;long began=SystemClock.elapsedRealtime();
         working=true;generate.setEnabled(false);save.setEnabled(false);checkFinal.setEnabled(false);player.stop();status.setText(existing==null?"Comprimiendo sticker para WhatsApp…":"Guardando…");
         worker.execute(()->{try{
-            Workshop.MotionEncoding encoded=existing!=null?new Workshop.MotionEncoding(existing,Workshop.SIZE):Workshop.encodeMotion(frames);byte[] bytes=encoded.bytes();
+            Workshop.MotionEncoding encoded=existing!=null?new Workshop.MotionEncoding(existing,Workshop.SIZE):Workshop.encodeMotion(frames,stage->runOnUiThread(()->{if(!isDestroyed()&&working&&revision==rev)status.setText(stage);}));byte[] bytes=encoded.bytes();
             if(store){SingleStore.save(this,label,bytes,audio);runOnUiThread(()->{if(!isDestroyed()){Toast.makeText(this,"Sticker guardado · "+PerfTime.seconds(began),Toast.LENGTH_SHORT).show();finish();}});}
             else{
                 FramePreview d=Workshop.finalMotionPreview(bytes);String elapsed=PerfTime.seconds(began);
                 runOnUiThread(()->{if(isDestroyed())return;working=false;generate.setEnabled(true);if(revision!=rev){status.setText("Los ajustes cambiaron. Volvé a generar.");return;}
                     if(drawable instanceof Animatable a)a.stop();drawable=d;result=bytes;prepared=null;preview.setImageDrawable(d);
                     if(visible)d.start();
-                    status.setText("Resultado final · "+(bytes.length/1024)+" KB · "+elapsed+" · 512 × 512"+(encoded.detail()<Workshop.SIZE?" · Detalle optimizado, movimiento intacto":"")+(d.displayDetail()<Workshop.SIZE?" · Vista reducida por memoria":"")+(audio!=null?" · Con sonido":""));save.setEnabled(true);
+                    status.setText("Resultado final · "+(bytes.length/1024)+" KB · "+elapsed+" · 512 × 512"+(encoded.detail()<Workshop.SIZE?" · Detalle optimizado":"")+(frames!=null&&frames.size()>1?" · "+encoded.frames()+"/"+frames.size()+" cuadros":"")+(frames!=null&&encoded.frames()<frames.size()?" · Duración intacta":"")+(d.displayDetail()<Workshop.SIZE?" · Vista reducida por memoria":"")+(audio!=null?" · Con sonido":""));save.setEnabled(true);
                 });
             }
         }catch(Exception|OutOfMemoryError e){failed(rev,e);}});

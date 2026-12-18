@@ -167,7 +167,8 @@ final class Workshop {
     /** Lower spatial detail rather than lose temporal samples, if the file is too large. */
     static byte[] motionFrame(Bitmap image,int quality,int detail)throws IOException{
         if(detail>=SIZE)return still(image,quality);
-        Bitmap low=Bitmap.createScaledBitmap(image,detail,detail,true),full=null;
+        int w=Math.max(1,Math.round(image.getWidth()*detail/(float)SIZE)),h=Math.max(1,Math.round(image.getHeight()*detail/(float)SIZE));
+        Bitmap low=Bitmap.createScaledBitmap(image,w,h,true),full=null;
         try{full=Bitmap.createScaledBitmap(low,image.getWidth(),image.getHeight(),true);return still(full,quality);}
         finally{if(full!=null&&full!=low&&full!=image)full.recycle();if(low!=image)low.recycle();}
     }
@@ -197,21 +198,18 @@ final class Workshop {
         }
         throw new IOException("No entró en el límite de WhatsApp. Probá un tramo más corto.");
     }
-    record MotionEncoding(byte[] bytes,int detail){}
-    static MotionEncoding encodeMotion(List<Frame> frames)throws Exception{
-        if(frames.size()<2)return new MotionEncoding(encode(frames),SIZE);
-        int[] expected=new int[frames.size()];int total=0;
-        for(int i=0;i<expected.length;i++){expected[i]=frames.get(i).ms();if(expected[i]<FrameTiming.MIN)throw new IOException("Hay un fotograma demasiado breve. Volvé a generar la vista previa.");total+=expected[i];}
-        if(total>ClipTiming.MAX_STICKER_MS)throw new IOException("Máximo 10 segundos por sticker");
-        IOException first=null;
-        for(int detail:new int[]{SIZE,384,288,224,160,128}){
-            try{
-                byte[] bytes=encode(frames,detail);
-                if(!Arrays.equals(expected,WebpTiming.durations(bytes)))throw new IOException("El resultado no conserva los tiempos del movimiento");
-                return new MotionEncoding(bytes,detail);
-            }catch(IOException e){if(first==null)first=e;}
+    record MotionEncoding(byte[] bytes,int detail,int frames){
+        MotionEncoding(byte[] bytes,int detail){this(bytes,detail,0);}
+    }
+    static MotionEncoding encodeMotion(List<Frame> frames)throws Exception{return encodeMotion(frames,null);}
+    static MotionEncoding encodeMotion(List<Frame> frames,java.util.function.Consumer<String> stage)throws Exception{
+        if(frames.size()<2)return new MotionEncoding(encode(frames),SIZE,1);
+        int total=0;for(Frame f:frames){
+            if(f.ms()<FrameTiming.MIN)throw new IOException("Hay un fotograma demasiado breve. Volvé a generar la vista previa.");
+            total=Math.addExact(total,f.ms());
         }
-        throw new IOException("No se pudo comprimir sin perder fotogramas. Probá un tramo más corto o una composición más simple.",first);
+        if(total>ClipTiming.MAX_STICKER_MS)throw new IOException("Máximo 10 segundos por sticker");
+        return new MotionCompressor(frames,stage).compress(total);
     }
     /** Decode the actual compressed frames, without the import sampler or a lazy decoder.
         The same wall-clock playback as the quick preview keeps short motion faithful. */
@@ -345,7 +343,7 @@ final class Workshop {
             Bitmap b=Bitmap.createBitmap(SIZE,SIZE,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.translate(256+dx,256+dy);c.rotate(angle);c.scale(s,s);c.drawBitmap(src,-256,-256,p);frames.add(new Frame(b,100));}
         return frames;
     }
-    // Compatibility for callers of the old encoder; there is no silent stride/drop fallback.
+    // Compatibility for callers of the old encoder; the adaptive schedule preserves total time.
     static byte[] encodeAdaptive(List<Frame> frames)throws Exception{return encodeMotion(frames).bytes();}
     static byte[] encodeAdaptive(List<Frame> frames,List<Timeline.Cue> cues)throws Exception{return encodeMotion(frames).bytes();}
     static PackStore.Pack optimize(Context c,PackStore.Pack p)throws Exception{

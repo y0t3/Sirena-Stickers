@@ -56,6 +56,8 @@ jobs:
           java -cp "$RUNNER_TEMP/ig-check" com.sirena.stickers.FrameTimingTest
           javac -cp "$RUNNER_TEMP/ig-check" -d "$RUNNER_TEMP/ig-check" app/src/main/java/com/sirena/stickers/VideoSamplePlan.java tests/VideoSamplePlanTest.java
           java -cp "$RUNNER_TEMP/ig-check" com.sirena.stickers.VideoSamplePlanTest
+          javac -cp "$RUNNER_TEMP/ig-check" -d "$RUNNER_TEMP/ig-check" app/src/main/java/com/sirena/stickers/MotionSampling.java tests/MotionSamplingTest.java
+          java -cp "$RUNNER_TEMP/ig-check" com.sirena.stickers.MotionSamplingTest
           javac -d "$RUNNER_TEMP/ig-check" app/src/main/java/com/sirena/stickers/FaceTrackMath.java tests/FaceTrackMathTest.java
           java -cp "$RUNNER_TEMP/ig-check" com.sirena.stickers.FaceTrackMathTest
           javac -d "$RUNNER_TEMP/ig-check" app/src/main/java/com/sirena/stickers/VoiceEffect.java tests/VoiceEffectTest.java
@@ -136,11 +138,11 @@ jobs:
         if: failure()
         run: |
           find app/build -name 'lint-results-debug.txt' -exec cat {} \; 2>/dev/null || true
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Y0sTick3r-2.14.0.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Y0sTick3r-2.15.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Y0sTick3r-2.14.0
-          path: Y0sTick3r-2.14.0.apk
+          name: Y0sTick3r-2.15.0
+          path: Y0sTick3r-2.15.0.apk
       - name: Limpiar archivo de firma
         if: always()
         run: rm -f "$RUNNER_TEMP/stickerlab.p12"
