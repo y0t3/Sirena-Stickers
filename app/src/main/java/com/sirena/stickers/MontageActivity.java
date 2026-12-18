@@ -21,6 +21,7 @@ public final class MontageActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler handler=new Handler(Looper.getMainLooper());
     private LinearLayout cards,previewPanel;
+    private ScrollView scroll;
     private TextView duration,notice;
     private Button add,build,edit;
     private ImageView preview;
@@ -35,7 +36,7 @@ public final class MontageActivity extends Activity {
         int length(){return end-start;}
     }
     private int dp(int n){return Brand.dp(this,n);}
-    private String sec(int ms){return String.format(Locale.forLanguageTag("es-AR"),"%.2f s",ms/1000.0);}
+    private String sec(int ms){return String.format(Locale.forLanguageTag("es-AR"),ms%10==0?"%.2f s":"%.3f s",ms/1000.0);}
     private LinearLayout column(){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);return row;}
     private TextView label(String text,int size,int color,boolean title){TextView v=new TextView(this);v.setText(text);v.setTextColor(color);Brand.type(v,size,title);return v;}
     private Button button(String label,int color,int ink,Runnable click){Button b=new Button(this);b.setText(label);Brand.action(b,color,ink);b.setOnClickListener(v->click.run());return b;}
@@ -47,7 +48,7 @@ public final class MontageActivity extends Activity {
             if(uris!=null&&names!=null&&totals!=null&&starts!=null&&ends!=null&&sounds!=null)for(int i=0;i<uris.size();i++){Clip c=new Clip(Uri.parse(uris.get(i)),names.get(i),totals[i]);c.start=starts[i];c.end=ends[i];c.sound=sounds[i];clips.add(c);}
         }
         LinearLayout shell=column(),root=column();root.setPadding(dp(16),dp(12),dp(16),dp(26));
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(root);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(Brand.fixed(this,shell));
+        scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(root);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(Brand.fixed(this,shell));
         ToolSections.header(this,root,"Combinar videos",this::onBackPressed);
         attach(root,label("Uní hasta cinco clips en el orden que quieras.",15,Brand.MUTED,false),-2);
         duration=label("",19,Brand.CYAN,true);attach(root,duration,-2);
@@ -94,15 +95,14 @@ public final class MontageActivity extends Activity {
     private void pick(){
         if(busy||clips.size()>=MontageTiming.CLIPS)return;
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*").addCategory(Intent.CATEGORY_OPENABLE);
-        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         startActivityForResult(i,PICK);
     }
     @Override protected void onActivityResult(int req,int result,Intent data){
         super.onActivityResult(req,result,data);if(req!=PICK||result!=RESULT_OK||data==null)return;
         ArrayList<Uri> uris=new ArrayList<>();if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());}else if(data.getData()!=null)uris.add(data.getData());
-        int slots=MontageTiming.CLIPS-clips.size();if(uris.isEmpty()||slots<=0)return;boolean limited=uris.size()>slots;
+        int slots=MontageTiming.CLIPS-clips.size();uris.removeIf(u->u==null||!"content".equals(u.getScheme()));if(uris.isEmpty()||slots<=0)return;boolean limited=uris.size()>slots;
         if(limited)uris.subList(slots,uris.size()).clear();
-        for(Uri u:uris)try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
         busy=true;redraw();notice.setText("Abriendo videos…");
         worker.execute(()->{
             ArrayList<Clip> found=new ArrayList<>();int failures=0;
@@ -119,12 +119,12 @@ public final class MontageActivity extends Activity {
     private void move(int at,int delta){if(busy)return;invalidateMontage();Collections.swap(clips,at,at+delta);redraw();}
     private void invalidateMontage(){
         audio.stop();if(animation!=null)animation.stop();animation=null;preview.setImageDrawable(null);previewPanel.setVisibility(View.GONE);
-        if(output!=null&&!handedOff){output.image().delete();if(output.audio()!=null)output.audio().delete();}
+        if(output!=null&&(!handedOff||isFinishing())){output.image().delete();if(output.audio()!=null)output.audio().delete();}
         output=null;handedOff=false;
     }
     private void compose(){
         if(busy||clips.size()<2||total()>MontageTiming.MAX)return;
-        invalidateMontage();busy=true;redraw();notice.setText("Preparando montaje…");
+        invalidateMontage();busy=true;redraw();notice.setText("Preparando montaje…");scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
         ArrayList<MontageRender.Part> parts=new ArrayList<>();for(Clip c:clips)parts.add(new MontageRender.Part(c.uri,c.name,c.start,c.length(),c.sound));
         worker.execute(()->{
             MontageRender.Output result=null;
@@ -134,7 +134,12 @@ public final class MontageActivity extends Activity {
                 if(!(d instanceof AnimatedImageDrawable drawable))throw new IOException("No se pudo abrir la animación montada");
                 MontageRender.Output finalResult=result;
                 runOnUiThread(()->{if(isDestroyed()){finalResult.image().delete();if(finalResult.audio()!=null)finalResult.audio().delete();return;}
-                    output=finalResult;animation=drawable;animation.setRepeatCount(finalResult.audio()!=null?0:AnimatedImageDrawable.REPEAT_INFINITE);preview.setImageDrawable(animation);previewPanel.setVisibility(View.VISIBLE);busy=false;redraw();if(visible)playMontage();
+                    output=finalResult;animation=drawable;animation.setRepeatCount(finalResult.audio()!=null?0:AnimatedImageDrawable.REPEAT_INFINITE);preview.setImageDrawable(animation);previewPanel.setVisibility(View.VISIBLE);busy=false;redraw();
+                    previewPanel.post(()->{
+                        if(isDestroyed()||output!=finalResult||!visible)return;
+                        scroll.scrollTo(0,Math.max(0,previewPanel.getTop()-dp(40)));
+                        playMontage();
+                    });
                 });
             }catch(Exception|OutOfMemoryError ex){
                 if(result!=null){result.image().delete();if(result.audio()!=null)result.audio().delete();}
@@ -151,20 +156,20 @@ public final class MontageActivity extends Activity {
     private void openEditor(){
         if(output==null||busy)return;
         handedOff=true;audio.stop();if(animation!=null)animation.stop();
-        Intent i=new Intent(this,EditorActivity.class).setData(Uri.fromFile(output.image()));i.putExtra("montage",true);i.putExtra("name","Montaje");
+        Intent i=new Intent(this,EditorActivity.class).putExtra("montage_file",output.image().getName());i.putExtra("montage",true);i.putExtra("name","Montaje");
         if(output.audio()!=null)i.putExtra("montage_audio",output.audio().getName());
         startActivity(i);
     }
     @Override public void onBackPressed(){
         if(busy){Toast.makeText(this,"Esperá a que termine el proceso",Toast.LENGTH_SHORT).show();return;}
-        if(clips.isEmpty()||handedOff){finish();return;}
+        if(clips.isEmpty()){finish();return;}
         new BrandDialog(this).setTitle("¿Salir del montaje?").setMessage("Se perderá la selección de clips. Podés guardar el montaje como borrador desde el editor.").setNegativeButton("Seguir editando",null).setPositiveButton("Salir",(d,w)->finish()).show();
     }
-    @Override protected void onResume(){super.onResume();visible=true;}
+    @Override protected void onResume(){super.onResume();visible=true;handedOff=false;}
     @Override protected void onPause(){super.onPause();visible=false;audio.stop();if(animation!=null)animation.stop();if(trimming!=null)trimming.dismiss();}
     @Override protected void onDestroy(){if(trimming!=null)trimming.dismiss();invalidateMontage();worker.shutdownNow();handler.removeCallbacksAndMessages(null);super.onDestroy();}
 
-    private void trim(Clip c){if(busy)return;new TrimDialog(c).show();}
+    private void trim(Clip c){if(busy)return;audio.stop();if(animation!=null)animation.stop();new TrimDialog(c).show();}
     private final class TrimDialog {
         final Clip clip; AudioTrim.Range range;int lo,hi,window;volatile boolean closed;boolean updating,playing;
         final LinearLayout body=column(); final VideoView video=new VideoView(MontageActivity.this);
@@ -172,7 +177,7 @@ public final class MontageActivity extends Activity {
         final SeekBar explore=new SeekBar(MontageActivity.this);
         final Filmstrip strip=new Filmstrip();
         final Button play=button("Reproducir tramo",Brand.VIOLET,Brand.WHITE,this::play);
-        MediaPlayer player;volatile int ticket=0;
+        MediaPlayer player;volatile int ticket=0;int playbackId;
         final Runnable tick=new Runnable(){public void run(){if(!playing||closed)return;if(video.getCurrentPosition()>=range.end()-20||!video.isPlaying()){stop();return;}strip.invalidate();handler.postDelayed(this,35);}};
         TrimDialog(Clip c){clip=c;range=new AudioTrim.Range(c.start,c.end);window=Math.min(c.total,Math.max(4000,c.length()*2));}
         void show(){
@@ -184,7 +189,7 @@ public final class MontageActivity extends Activity {
             ScrollView s=new ScrollView(MontageActivity.this);s.addView(body);
             trimming=new BrandDialog(MontageActivity.this).setTitle("Recortar clip").setView(s).setNegativeButton("Cancelar",null).setPositiveButton("Aplicar",(d,w)->{invalidateMontage();clip.start=range.start();clip.end=range.end();redraw();}).show();
             trimming.setOnDismissListener(d->{closed=true;ticket++;stop();video.stopPlayback();strip.release();trimming=null;});
-            video.setOnPreparedListener(mp->{if(closed)return;player=mp;mp.setVolume(clip.sound?1:0,clip.sound?1:0);play.setEnabled(true);video.seekTo(range.start());});
+            video.setOnPreparedListener(mp->{if(closed)return;player=mp;mp.setVolume(clip.sound?1:0,clip.sound?1:0);play.setEnabled(true);seek(range.start());});
             video.setOnCompletionListener(mp->stop());video.setOnErrorListener((mp,w,x)->{stop();player=null;play.setEnabled(false);info.setText("No se pudo reproducir el original. Podés probar otro clip.");return true;});video.setVideoURI(clip.uri);
             explore.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
                 public void onStartTrackingTouch(SeekBar b){stop();}
@@ -193,17 +198,21 @@ public final class MontageActivity extends Activity {
             });
             recenter(true);refresh();
         }
-        void stop(){playing=false;handler.removeCallbacks(tick);try{video.pause();}catch(Exception ignored){}play.setText("Reproducir tramo");strip.invalidate();}
-        void seek(int at){if(player!=null&&!closed)video.seekTo(Math.max(0,Math.min(clip.total-1,at)));}
+        void stop(){playbackId++;playing=false;handler.removeCallbacks(tick);try{video.pause();}catch(Exception ignored){}play.setText("Reproducir tramo");strip.invalidate();}
+        void seek(int at){
+            if(player==null||closed)return;
+            try{player.seekTo(Math.max(0,Math.min(clip.total-1,at)),MediaPlayer.SEEK_CLOSEST);}
+            catch(IllegalStateException e){stop();info.setText("Volvé a abrir el recorte para reproducir el video.");}
+        }
         void play(){
             if(player==null||closed)return;if(playing){stop();return;}
-            stop();MediaPlayer p=player;
-            p.setOnSeekCompleteListener(mp->{if(closed||mp!=player||!playing)return;mp.setOnSeekCompleteListener(null);video.start();handler.postDelayed(tick,50);});
+            stop();MediaPlayer p=player;int request=playbackId;
+            p.setOnSeekCompleteListener(mp->{if(closed||mp!=player||!playing||request!=playbackId)return;mp.setOnSeekCompleteListener(null);video.start();handler.postDelayed(tick,50);});
             playing=true;play.setText("Pausar");
             if(Math.abs(video.getCurrentPosition()-range.start())<=30){p.setOnSeekCompleteListener(null);video.start();handler.postDelayed(tick,50);}
-            else{seek(range.start());handler.postDelayed(()->{if(playing&&!closed&&!video.isPlaying()){p.setOnSeekCompleteListener(null);video.start();handler.postDelayed(tick,50);}},1200);}
+            else{seek(range.start());handler.postDelayed(()->{if(playing&&!closed&&p==player&&request==playbackId&&!video.isPlaying()){p.setOnSeekCompleteListener(null);video.start();handler.postDelayed(tick,50);}},1200);}
         }
-        void zoom(int direction){stop();window=Math.min(clip.total,Math.max(range.length(),direction<0?window/2:window*2));recenter(true);refresh();}
+        void zoom(int direction){stop();window=Math.min(clip.total,Math.max(range.length(),direction<0?window/2:(int)Math.min(clip.total,window*2L)));recenter(true);refresh();}
         void recenter(boolean reload){window=Math.min(clip.total,Math.max(range.length(),window));lo=AudioTrim.centeredWindow(range.start(),range.end(),0,clip.total,window);hi=lo+window;if(reload)load();}
         void refresh(){values.setText("Inicio "+sec(range.start())+"  ·  Fin "+sec(range.end())+"\nTramo: "+sec(range.length()));updating=true;explore.setMax(clip.total-range.length());explore.setProgress(range.start());updating=false;strip.invalidate();}
         void load(){
@@ -219,7 +228,7 @@ public final class MontageActivity extends Activity {
             Bitmap[] thumbs;int mode,down;AudioTrim.Range original;
             Filmstrip(){super(MontageActivity.this);setContentDescription("Línea de recorte. Arrastrá los bordes o el centro.");setFocusable(true);}
             void release(){if(thumbs!=null)for(Bitmap b:thumbs)if(b!=null)b.recycle();thumbs=null;}
-            float x(int ms){return dp(10)+(getWidth()-dp(20))*(ms-lo)/(float)Math.max(1,hi-lo);}
+            float x(int ms){return dp(10)+(getWidth()-dp(20))*(float)(ms-lo)/Math.max(1,hi-lo);}
             int ms(float x){return AudioTrim.clamp(lo+Math.round((x-dp(10))*(hi-lo)/(float)Math.max(1,getWidth()-dp(20))),lo,hi);}
             @Override protected void onDraw(Canvas c){
                 float left=dp(10),right=getWidth()-dp(10),top=dp(8),bottom=getHeight()-dp(18);
