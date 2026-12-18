@@ -99,7 +99,8 @@ final class Workshop {
         for(int ms:times){Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(q,q);movie.setTime(t);movie.draw(c,0,0);frames.add(new Frame(b,ms));t+=ms;}
         return new Clip(frames,w,h);
     }
-    static Clip video(Context c,Uri uri,int startMs,int durationMs)throws Exception{
+    static Clip video(Context c,Uri uri,int startMs,int durationMs)throws Exception{return video(c,uri,startMs,durationMs,120);}
+    static Clip video(Context c,Uri uri,int startMs,int durationMs,int maximum)throws Exception{
         // Release the metadata reader before allocating a sequential decoder.
         MediaMetadataRetriever metadata=new MediaMetadataRetriever();long total;
         try{metadata.setDataSource(c,uri);total=Long.parseLong(metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));}
@@ -108,13 +109,13 @@ final class Workshop {
         if(end-startMs<200)throw new IOException("El video no tiene suficiente duración en ese tramo");
         // Prefer sequential PTS-based decoding. Some Android codecs return repeated
         // or stale images on repeated OPTION_CLOSEST random seeks.
-        try{return VideoFrames.read(c,uri,startMs,(int)(end-startMs));}
+        try{return VideoFrames.read(c,uri,startMs,(int)(end-startMs),maximum);}
         catch(InterruptedException e){throw e;}
         catch(Exception e){android.util.Log.w("Y0sTick3r","Decodificación secuencial no disponible; usando lector del sistema",e);}
         MediaMetadataRetriever m=new MediaMetadataRetriever();ArrayList<Frame> frames=new ArrayList<>();
         try{
             m.setDataSource(c,uri);
-            int[] times=FrameTiming.balanced((int)(end-startMs),60,50);long t=startMs;
+            int[] times=FrameTiming.balanced((int)(end-startMs),Math.min(maximum,60),50);long t=startMs;
             for(int ms:times){
                 if(Thread.currentThread().isInterrupted())throw new InterruptedException();
                 Bitmap b=m.getScaledFrameAtTime(t*1000,MediaMetadataRetriever.OPTION_CLOSEST,SIZE,SIZE);
@@ -259,7 +260,13 @@ final class Workshop {
         try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("No se pudo abrir el archivo");head=new byte[12];int len=0,n;while(len<head.length&&(n=in.read(head,len,head.length-len))>0)len+=n;}
             if(tag(head,0,"RIFF")&&tag(head,8,"WEBP")||tag(head,0,"GIF8")){
                 byte[] b;try(InputStream in=c.getContentResolver().openInputStream(uri)){b=PackStore.read(in,20*1024*1024);}
-                if(tag(head,0,"GIF8"))return gif(b,startMs,durationMs);else return webp(b,startMs,durationMs);
+                if(tag(head,0,"GIF8"))return gif(b,startMs,durationMs);else {
+                    int count=0;try{count=WebpTiming.durations(b).length;}catch(IOException ignored){}
+                    Runtime rt=Runtime.getRuntime();long free=rt.maxMemory()-(rt.totalMemory()-rt.freeMemory());
+                    int cap=VideoSamplePlan.capacity(free,SIZE,SIZE);
+                    if(count>0&&count<=cap)return webp(b,startMs,durationMs,SIZE);
+                    return webp(b,startMs,durationMs);
+                }
             }else if(mime!=null&&mime.startsWith("image/")){
                 Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.getContentResolver(),uri),(d,info,src)->{d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int w=info.getSize().getWidth(),h=info.getSize().getHeight();float q=Math.min(1f,SIZE/(float)Math.max(w,h));d.setTargetSize(Math.max(1,Math.round(w*q)),Math.max(1,Math.round(h*q)));});
                 return new Clip(Collections.singletonList(new Frame(b,100)),b.getWidth(),b.getHeight());

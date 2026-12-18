@@ -1,3 +1,9 @@
+## v2.17.0 — Montaje secuencial
+- Crear > Combinar videos: de 2 a 5 clips, recortes con fotogramas, manijas y arrastre del intervalo, acercar/alejar y recorrido por todo el original. Reordenar, quitar y conservar/silenciar el audio de cada clip. Límite total de 10 s.
+- Vista previa del montaje antes de abrir el editor normal. Fuente WebP intermedia de 512 × 512 sin aplicar el límite final de 500 KB, con aspecto individual conservado y espacio restante transparente. Reloj exacto por tramo y presupuesto de muestreo dependiente de memoria. Cortes directos, sin transiciones.
+- Audio PCM alineado al reloj completo con silencio en clips sin pista o silenciados. Disponible como sonido original en el editor, incluso para subtítulos, velocidad/tiempo avanzado y cambios de voz. Continúa aplicándose el límite de audio del sticker de 9,8 s. Los borradores guardan la composición unida y su sonido original, incluso si se cambia por otro; todavía no conservan la lista de clips separados.
+- Pruebas JVM de presupuesto temporal, límites y colocación de audio sin desplazamientos; la interacción, sincronía y codecs de videos diversos deben verificarse en Android físico. Próximo objetivo: copia de seguridad integral.
+
 ## v2.16.0 — Tiempo avanzado y limpieza de biblioteca
 - El pie de Crear lee la versión instalada del paquete Android. Mis recursos tenía dos elementos; ahora hay acceso directo a Mis audios, sin Videos base guardados. Se conservan todos los archivos anteriores y su código de recuperación; no se elimina contenido.
 - Recorte incluye Tiempo avanzado: reversa, boomerang, congelar un instante durante 0,25 a 3 s y velocidad editable de un intervalo (0,5× a 2×), además de Normal. Se elige un efecto por vez, además de la velocidad general. Los controles muestran duración final y un ajuste voluntario del tramo para respetar el límite de 10 s. Los ajustes se conservan en borradores.

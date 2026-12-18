@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
         content.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(content,14);heading("¿Qué hacemos hoy?","Tu laboratorio de memes.");
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Desde galería","Fotos, videos, GIF y stickers",Brand.CYAN,v->workshopOptions("*/*"));tile(r,"↗","Desde Internet","Navegador y enlaces",Brand.PINK,v->linkDialog(""));content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"📷","Cámara","Foto o video",Brand.YELLOW,v->chooseCamera());tile(r2,"T","Solo texto","Frases y memes",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class)));content.addView(r2);space(content,14);
-        fullButton("Composición libre · Capas",Brand.VIOLET,WHITE,v->blankComposition());fullButton("Borradores",CARD,WHITE,v->{page=3;render();});TextView footer=text("Y0sTick3r · by Guiy0t3"+installedVersion(),12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        fullButton("Combinar videos · Montaje",Brand.CYAN,Brand.INK,v->startActivity(new Intent(this,MontageActivity.class)));fullButton("Composición libre · Capas",Brand.VIOLET,WHITE,v->blankComposition());fullButton("Borradores",CARD,WHITE,v->{page=3;render();});TextView footer=text("Y0sTick3r · by Guiy0t3"+installedVersion(),12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
     }
     void blankComposition(){
         if(busy)return;

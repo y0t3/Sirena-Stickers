@@ -17,7 +17,8 @@ import java.util.ArrayList;
 final class VideoFrames {
     private VideoFrames(){}
     static int value(MediaFormat f,String key,int fallback){return f.containsKey(key)?f.getInteger(key):fallback;}
-    static Workshop.Clip read(Context c,Uri uri,int startMs,int durationMs)throws Exception{
+    static Workshop.Clip read(Context c,Uri uri,int startMs,int durationMs)throws Exception{return read(c,uri,startMs,durationMs,120);}
+    static Workshop.Clip read(Context c,Uri uri,int startMs,int durationMs,int requested)throws Exception{
         MediaExtractor ex=new MediaExtractor();MediaCodec codec=null;
         boolean started=false,success=false;
         ArrayList<Workshop.Frame> frames=new ArrayList<>();
@@ -37,7 +38,7 @@ final class VideoFrames {
             float scale=Math.min(1f,Workshop.SIZE/(float)Math.max(w,h));
             Runtime rt=Runtime.getRuntime();
             int max=VideoSamplePlan.capacity(rt.maxMemory()-(rt.totalMemory()-rt.freeMemory()),Math.round(w*scale),Math.round(h*scale));
-            VideoSamplePlan plan=new VideoSamplePlan(startMs,durationMs,max,42);
+            VideoSamplePlan plan=new VideoSamplePlan(startMs,durationMs,Math.min(max,requested),42);
             ex.selectTrack(track);ex.seekTo(startMs*1000L,MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
             format.setInteger(MediaFormat.KEY_ROTATION,0);
             format.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);

@@ -31,7 +31,7 @@ final class DraftStore {
     }
     static File asset(Context c,Draft d,String key)throws IOException{
         String name=d.state().optString(key,"");if(name.isEmpty())return null;
-        if(!name.matches("(source|audio|cut)-[a-f0-9]{32}\\.[a-z0-9]{1,8}"))throw new IOException("Archivo de borrador inválido");
+        if(!name.matches("(source|audio|original|cut)-[a-f0-9]{32}\\.[a-z0-9]{1,8}"))throw new IOException("Archivo de borrador inválido");
         File f=new File(dir(c,d.id()),name);if(!f.isFile())throw new IOException("Falta un archivo del borrador");return f;
     }
     static File layerAsset(Context c,Draft d,String name)throws IOException{
@@ -60,11 +60,14 @@ final class DraftStore {
         return save(c,id,state,source,video,audio,cut,Collections.emptyList());
     }
     static synchronized Draft save(Context c,String id,JSONObject state,Uri source,boolean video,Uri audio,Bitmap cut,List<LayerStack.Layer> layers)throws Exception{
+        return save(c,id,state,source,video,audio,cut,layers,null);
+    }
+    static synchronized Draft save(Context c,String id,JSONObject state,Uri source,boolean video,Uri audio,Bitmap cut,List<LayerStack.Layer> layers,Uri originalAudio)throws Exception{
         if(id==null)id=newId();File folder=dir(c,id);if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException("No se pudo crear el borrador");
         ArrayList<File> staged=new ArrayList<>();boolean committed=false;
         try{
             state.put("version",1);state.put("source",copy(c,folder,source,"source",video,false,staged));
-            state.put("audio",copy(c,folder,audio,"audio",false,true,staged));String png="";
+            state.put("audio",copy(c,folder,audio,"audio",false,true,staged));state.put("originalAudio",copy(c,folder,originalAudio,"original",false,true,staged));String png="";
             if(cut!=null){File f=new File(folder,"cut-"+newId()+".png");staged.add(f);try(FileOutputStream out=new FileOutputStream(f)){if(!cut.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("No se pudo guardar el recorte");out.getFD().sync();}png=f.getName();}
             state.put("cutout",png);
             JSONArray layerData=new JSONArray();Set<String> layerFiles=new HashSet<>();
@@ -75,8 +78,8 @@ final class DraftStore {
             committed=true;
             Draft verified=get(c,id);if(!verified.state().toString().equals(state.toString()))throw new IOException("No se pudo verificar la escritura del borrador");
             // Old assets are obsolete only after new state is safely readable.
-            Set<String> used=new HashSet<>(Arrays.asList(state.optString("source"),state.optString("audio"),state.optString("cutout")));used.addAll(layerFiles);
-            File[] files=folder.listFiles();if(files!=null)for(File f:files)if(f.getName().matches("(source|audio|cut|layer)-[a-f0-9]{32}\\.[a-z0-9]{1,8}")&&!used.contains(f.getName()))f.delete();
+            Set<String> used=new HashSet<>(Arrays.asList(state.optString("source"),state.optString("audio"),state.optString("originalAudio"),state.optString("cutout")));used.addAll(layerFiles);
+            File[] files=folder.listFiles();if(files!=null)for(File f:files)if(f.getName().matches("(source|audio|original|cut|layer)-[a-f0-9]{32}\\.[a-z0-9]{1,8}")&&!used.contains(f.getName()))f.delete();
             return verified;
         }finally{if(!committed){for(File f:staged)f.delete();if(!new File(folder,"state.json").exists())folder.delete();}}
     }
