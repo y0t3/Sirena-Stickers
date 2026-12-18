@@ -17,7 +17,9 @@ final class SpeechCaptions {
     static final String MODEL="vosk-model-small-es-0.42";
     static final String URL="https://alphacephei.com/vosk/models/"+MODEL+".zip";
     static final long MAX_DOWNLOAD=64L*1024*1024,MAX_EXPANDED=160L*1024*1024;
-    record Request(Uri uri,int start,int sourceLength,float speed,int delay,int limit){}
+    record Request(Uri uri,int start,int sourceLength,float speed,int delay,int limit,TemporalMap temporal){
+        Request(Uri uri,int start,int sourceLength,float speed,int delay,int limit){this(uri,start,sourceLength,speed,delay,limit,null);}
+    }
     static File root(Context c){return new File(c.getNoBackupFilesDir(),"speech-models");}
     static final String[] REQUIRED={"am/final.mdl","conf/mfcc.conf","conf/model.conf","graph/HCLr.fst","graph/Gr.fst","graph/phones/word_boundary.int"};
     static boolean valid(File model){for(String name:REQUIRED){File f=new File(model,name);if(!f.isFile()||f.length()==0)return false;}return true;}
@@ -67,7 +69,8 @@ final class SpeechCaptions {
     }
     static List<CaptionTiming.Cue> recognize(Context c,Request request,AtomicBoolean stop,Consumer<String> progress)throws Exception{
         cancel(stop);progress.accept("Leyendo audio original…");
-        short[] input=StickerSound.decode(c,request.uri(),request.start(),request.sourceLength());cancel(stop);
+        short[] input=StickerSound.decode(c,request.uri(),request.start(),request.sourceLength());
+        if(request.temporal()!=null)input=request.temporal().audio(input,StickerSound.RATE,Math.min(9800,request.limit()));cancel(stop);
         short[] pcm=CaptionTiming.downsample48to16(input);File model=install(c,stop,progress);cancel(stop);
         progress.accept("Abriendo reconocimiento de español…");
         ArrayList<CaptionTiming.Word> words=new ArrayList<>();

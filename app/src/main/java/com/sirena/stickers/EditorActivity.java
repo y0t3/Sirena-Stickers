@@ -26,13 +26,13 @@ public final class EditorActivity extends Activity {
     String draftId;DraftStore.Draft pendingDraft;int draftPosition=-1;LayerPanel layerPanel;Button backStep,forwardStep,resetCanvas;
     Uri uri; VideoView video; ImageView sourceImage,output; Button play,playFull,preview,save; SeekBar originalSeek; boolean fullPlayback,originalDragging; int playFrom,playUntil,lastSourcePosition; long playStartedAt,sourceTickAt,sourcePlayingMs,sourceLastReportAt; int sourceLastReport; boolean sourceBuffering;
     SeekBar start,span,size,zoom,cropX,cropY; TextView startLabel,spanLabel,sizeLabel,status,sourceLabel; EditText name,phrase;
-    CheckBox green; Spinner style,font,position,framing,imageMotion;int speedIndex=1;Button[] speedChips;Button imageMode,textMode;AudioWaveform waveform;VoiceControls voice; LinearLayout trim,stillControls,movingControls,dialoguePanel,fixedTextPanel; Button fullPhrase;int previousTextDuration; ToolSections tools;
+    CheckBox green; Spinner style,font,position,framing,imageMotion;int speedIndex=1;TemporalControls temporalControls;int visualOutputOverride=-1;Button[] speedChips;Button imageMode,textMode;AudioWaveform waveform;VoiceControls voice; LinearLayout trim,stillControls,movingControls,dialoguePanel,fixedTextPanel; Button fullPhrase;int previousTextDuration; ToolSections tools;
     boolean isVideo=false,ready=false,changing=false,working=false; int total=0,revision=0,rangeStart=0; RangeTimeline rangeTimeline; LinearLayout fineControls;
     final FrameCache renderCache=new FrameCache(); List<Workshop.Frame> prepared; Button checkFinal;
     byte[] result,resultSound; Drawable sourceDrawable,resultDrawable; Spinner soundMode; Button listenSound; TextView soundLabel; Uri audioUri; AudioActions.Player clipPlayer; android.media.MediaPlayer soundPlayer; File soundPreview;
     final ArrayList<Timeline.Cue> cues=new ArrayList<>();Timeline.Mask mask;LinearLayout cueList;TextView captionInfo;java.util.concurrent.atomic.AtomicBoolean captionStop;SeekBar cursor;TextView cursorLabel,activeLabel,maskLabel;Spinner coverStyle,coverScope;Button chooseMaskCue,rectangleButton,removeRectangle;LinearLayout rectangleControls,rectangleTiming;Timeline.Cue linkedCue;TimelineView timeline;boolean hasAnimatedSource;int seekRevision;
     MediaPlayer sourcePlayer;boolean sourceSeeking,sourcePlayRequested,sourcePlaybackActive,sourcePreparing,sourceRetried;int pendingSeek=-1,trimSeek=-1;TextView sourcePosition;boolean editorVisible;
-    SeekBar audioStart,audioLength,audioDelay,audioVolume;TextView audioStartLabel,audioLengthLabel,audioDelayLabel,audioVolumeLabel;LinearLayout audioControls;File recordedFile;MediaRecorder recorder;File recordingTemp;AlertDialog recordingDialog;boolean recording;int audioInfoToken,audioEndLimit,audioTotalMs,audioFromMs=-1,audioLengthMs=-1,originalOffsetMs,originalLengthMs=-1;boolean audioLoading;
+    SeekBar audioStart,audioLength,audioDelay,audioVolume;TextView audioStartLabel,audioLengthLabel,audioDelayLabel,audioVolumeLabel,temporalSoundInfo;Button audioSample,audioSave;LinearLayout audioControls;File recordedFile;MediaRecorder recorder;File recordingTemp;AlertDialog recordingDialog;boolean recording;int audioInfoToken,audioEndLimit,audioTotalMs,audioFromMs=-1,audioLengthMs=-1,originalOffsetMs,originalLengthMs=-1;boolean audioLoading;
     VisualCanvas visual;Bitmap visualFrame,cutout;float visualZoom=1,visualX=.5f,visualY=.5f,textX=.5f,textY=Float.NaN;float[] contour;int visualMode=0,visualTime=0,requestedVisual=-1;boolean frameBusy,cutting;long lastFrameAt;TextView visualInfo;Button photoCut,photoSmart,photoRestore;final ExecutorService frames=Executors.newSingleThreadExecutor();final ArrayDeque<VisualState> undoVisual=new ArrayDeque<>(),redoVisual=new ArrayDeque<>();
     MotionCutout.Mode motionCut=MotionCutout.Mode.NONE;TextView backgroundInfo;int legacyMotion;TextView motionDescription;
     record VisualState(float zoom,float x,float y,float tx,float ty,int textSize,float[] contour,Bitmap photo,MotionCutout.Mode motionCut,ArrayList<Timeline.Cue> cues,int linked,Timeline.Mask mask,int scope){}
@@ -103,7 +103,7 @@ public final class EditorActivity extends Activity {
         movingControls.addView(label("Velocidad final",13,MUTED));space(movingControls,4);
         LinearLayout speeds=new LinearLayout(this);String[] speedNames={"0,75×","1×","1,25×","1,5×","2×"};speedChips=new Button[speedNames.length];
         for(int i=0;i<speedNames.length;i++){final int value=i;Button chip=btn(speedNames[i],v->setSpeed(value));speedChips[i]=chip;LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,dp(45),1);sp.setMargins(dp(2),0,dp(2),0);speeds.addView(chip,sp);}
-        movingControls.addView(speeds);refreshSpeedChips();
+        movingControls.addView(speeds);refreshSpeedChips();temporalControls=new TemporalControls(this,movingControls);
         stillControls=new LinearLayout(this);stillControls.setOrientation(LinearLayout.VERTICAL);options.addView(stillControls);int oldMotion=pendingDraft==null?0:pendingDraft.state().optInt("motion");legacyMotion=oldMotion>0&&oldMotion<5?oldMotion:0;String[] historical={"","Rebote","Pulso","Temblor","Giro suave"};
         imageMotion=choices(stillControls,"Animar imagen",StickerMotion.choices(legacyMotion,historical[legacyMotion]));motionDescription=label(StickerMotion.DESCRIPTIONS[0],12,MUTED);stillControls.addView(motionDescription);
         green=new CheckBox(this);green.setText("Quitar fondo verde uniforme");Brand.toggle(green);green.setChecked(getIntent().getBooleanExtra("green",false));options.addView(green);
@@ -129,15 +129,23 @@ public final class EditorActivity extends Activity {
         soundLabel=label("Sin sonido",13,MUTED);audio.addView(soundLabel);
         button(audio,btn("+ Agregar / cambiar sonido",v->chooseSoundSource()));
         audioControls=new LinearLayout(this);audioControls.setOrientation(LinearLayout.VERTICAL);audio.addView(audioControls);
-        waveform=new AudioWaveform(this);audioControls.addView(waveform);space(audioControls,8);audioStartLabel=label("Inicio del audio: 0,00 s",14,WHITE);audioControls.addView(audioStartLabel);audioStart=new SeekBar(this);audioStart.setMax(0);audioControls.addView(audioStart);
+        waveform=new AudioWaveform(this);audioControls.addView(waveform);temporalSoundInfo=label("",13,Brand.CYAN);audioControls.addView(temporalSoundInfo);temporalSoundInfo.setVisibility(View.GONE);space(audioControls,8);audioStartLabel=label("Inicio del audio: 0,00 s",14,WHITE);audioControls.addView(audioStartLabel);audioStart=new SeekBar(this);audioStart.setMax(0);audioControls.addView(audioStart);
         audioLengthLabel=label("Duración del sonido: automática",14,WHITE);audioControls.addView(audioLengthLabel);audioLength=new SeekBar(this);audioLength.setMax(98);audioLength.setProgress(98);audioControls.addView(audioLength);audioStart.setVisibility(View.GONE);audioLength.setVisibility(View.GONE);audioStartLabel.setVisibility(View.GONE);audioLengthLabel.setVisibility(View.GONE);
         audioDelayLabel=label("Comenzar sonido en: 0,00 s",14,WHITE);audioControls.addView(audioDelayLabel);audioDelay=new SeekBar(this);audioDelay.setMax(98);audioControls.addView(audioDelay);
         audioVolumeLabel=label("Volumen: 100%",14,WHITE);audioControls.addView(audioVolumeLabel);audioVolume=new SeekBar(this);audioVolume.setMax(150);audioVolume.setProgress(100);audioControls.addView(audioVolume);
         SeekBar.OnSeekBarChangeListener audioListener=new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar bar,int value,boolean user){if(user){if(bar==audioStart)audioFromMs=-1;if(bar==audioLength)audioLengthMs=-1;refreshAudio();invalidatePreview();}}public void onStartTrackingTouch(SeekBar bar){}public void onStopTrackingTouch(SeekBar bar){}};
         for(SeekBar bar:new SeekBar[]{audioStart,audioLength,audioDelay,audioVolume})bar.setOnSeekBarChangeListener(audioListener);
         voice=new VoiceControls(this,audioControls,this::invalidatePreview);
-        button(audioControls,btn("Escuchar recorte",v->{if(!working){pauseSource();stopSound();clipPlayer.sample(worker,selectedAudio(),selectedAudioStart(),soundOutputLength(),audioVolume.getProgress(),soundSpeed(),soundSourceLimit(),voice.settings(),soundLabel::setText);}}));
-        button(audioControls,btn("Guardar recorte en Mis audios",v->{if(!working)AudioActions.save(this,worker,selectedAudio(),selectedAudioStart(),soundOutputLength(),audioVolume.getProgress(),soundSpeed(),soundSourceLimit(),voice.settings(),soundLabel::setText);}));
+        audioSample=btn("Escuchar recorte",v->{if(!working){
+            pauseSource();stopSound();TemporalMap map=temporalMap();
+            if(temporalOriginal())clipPlayer.sampleTemporal(worker,uri,start.getProgress(),map,audioVolume.getProgress(),voice.settings(),soundLabel::setText);
+            else clipPlayer.sample(worker,selectedAudio(),selectedAudioStart(),soundOutputLength(),audioVolume.getProgress(),soundSpeed(),soundSourceLimit(),voice.settings(),soundLabel::setText);
+        }});button(audioControls,audioSample);
+        audioSave=btn("Guardar recorte en Mis audios",v->{if(!working){
+            TemporalMap map=temporalMap();
+            if(temporalOriginal())AudioActions.saveTemporal(this,worker,uri,start.getProgress(),map,audioVolume.getProgress(),voice.settings(),soundLabel::setText);
+            else AudioActions.save(this,worker,selectedAudio(),selectedAudioStart(),soundOutputLength(),audioVolume.getProgress(),soundSpeed(),soundSourceLimit(),voice.settings(),soundLabel::setText);
+        }});button(audioControls,audioSave);
         if(getIntent().hasExtra("single_id")){File saved=SingleStore.soundFile(this,getIntent().getStringExtra("single_id"));if(saved.isFile())setAudio(Uri.fromFile(saved),"Audio guardado de la creación original");}
         soundMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){refreshAudio();invalidatePreview();}public void onNothingSelected(AdapterView<?> a){}});
         refreshAudio();
@@ -175,7 +183,9 @@ public final class EditorActivity extends Activity {
         if(!ready||working||cutting||recording){Toast.makeText(this,"Esperá que termine de abrir o procesar el archivo",Toast.LENGTH_SHORT).show();return;}
         try{
             JSONObject j=new JSONObject();j.put("kind","media");j.put("blank",getIntent().getBooleanExtra("blank_canvas",false));j.put("video",isVideo);j.put("moving",isVideo||hasAnimatedSource);String n=name.getText().toString();String p=phrase.getText().toString();j.put("name",n);j.put("phrase",p);j.put("title",!n.trim().isEmpty()?n:!p.trim().isEmpty()?p:!cues.isEmpty()?cues.get(0).text():"Borrador "+(isVideo?"de video":"de imagen"));
-            j.put("speed",speedIndex);j.put("start",start.getProgress());j.put("span",span.getProgress());j.put("rangeStart",rangeStart);j.put("rangeBound",getIntent().getIntExtra("end_position_ms",0));j.put("framing",framing.getSelectedItemPosition());j.put("motion",motionId());j.put("green",green.isChecked());
+            j.put("speed",speedIndex);
+            TemporalMap.Spec ts=temporalControls.spec;j.put("temporalMode",ts.mode().name());j.put("temporalFrom",ts.from());j.put("temporalTo",ts.to());j.put("temporalHold",ts.hold());j.put("temporalSpeed",ts.speedIndex());
+            j.put("start",start.getProgress());j.put("span",span.getProgress());j.put("rangeStart",rangeStart);j.put("rangeBound",getIntent().getIntExtra("end_position_ms",0));j.put("framing",framing.getSelectedItemPosition());j.put("motion",motionId());j.put("green",green.isChecked());
             j.put("style",style.getSelectedItemPosition());j.put("font",font.getSelectedItemPosition());j.put("position",position.getSelectedItemPosition());j.put("size",size.getProgress());j.put("zoom",zoom.getProgress());j.put("cropX",cropX.getProgress());j.put("cropY",cropY.getProgress());
             j.put("visualZoom",visualZoom);j.put("visualX",visualX);j.put("visualY",visualY);j.put("textX",Float.isFinite(textX)?textX:.5f);j.put("textY",Float.isFinite(textY)?textY:VisualLayout.defaultY(position.getSelectedItemPosition()));j.put("cutMode",motionCut.name());
             if(contour!=null){JSONArray a=new JSONArray();for(float f:contour)a.put(f);j.put("contour",a);}
@@ -192,6 +202,8 @@ public final class EditorActivity extends Activity {
         DraftStore.Draft d=pendingDraft;if(d==null)return;pendingDraft=null;
         try{
             JSONObject j=d.state();name.setText(j.optString("name"));phrase.setText(j.optString("phrase"));speedIndex=Math.max(0,Math.min(4,j.optInt("speed",1)));refreshSpeedChips();
+            if(total>=200){TemporalMap.Mode tm;try{tm=TemporalMap.Mode.valueOf(j.optString("temporalMode","NORMAL"));}catch(Exception ignored){tm=TemporalMap.Mode.NORMAL;}
+                temporalControls.restore(new TemporalMap.Spec(tm,j.optInt("temporalFrom",330),j.optInt("temporalTo",670),j.optInt("temporalHold",750),j.optInt("temporalSpeed",0)));}
             if(total>=200){start.setProgress(j.optInt("start",rangeStart));updateTrim(true);span.setProgress(j.optInt("span",2300));updateTrim(false);}
             framing.setSelection(j.optInt("framing"));imageMotion.setSelection(j.optInt("motion")>0&&j.optInt("motion")<StickerMotion.FIRST&&legacyMotion==0?0:StickerMotion.selectedIndex(j.optInt("motion")));green.setChecked(j.optBoolean("green"));style.setSelection(j.optInt("style",4));font.setSelection(j.optInt("font"));draftPosition=j.optInt("position",2);position.setSelection(draftPosition);size.setProgress(j.optInt("size",36));sizeLabel.setText("Tamaño del texto: "+(28+size.getProgress()));zoom.setProgress(j.optInt("zoom"));cropX.setProgress(j.optInt("cropX",50));cropY.setProgress(j.optInt("cropY",50));
             visualZoom=(float)j.optDouble("visualZoom",1);visualX=(float)j.optDouble("visualX",.5);visualY=(float)j.optDouble("visualY",.5);textX=(float)j.optDouble("textX",.5);textY=(float)j.optDouble("textY",VisualLayout.defaultY(position.getSelectedItemPosition()));motionCut=MotionCutout.Mode.valueOf(j.optString("cutMode","NONE"));
@@ -387,7 +399,7 @@ public final class EditorActivity extends Activity {
     }
     void nudge(int delta){if(total<200)return;start.setProgress(Math.max(0,Math.min(start.getMax(),start.getProgress()+delta)));updateTrim(true);showSourceAt(start.getProgress());invalidatePreview();}
     void nudgeEnd(int delta){if(total<200)return;span.setProgress(Math.max(0,Math.min(span.getMax(),span.getProgress()+delta)));updateTrim(false);showSourceAt(trimEnd()-1);invalidatePreview();}
-    void updateTrim(boolean fromStart){if(total<200)return;changing=true;int length=span.getProgress()+200;span.setMax(Math.max(0,ClipTiming.maximumSource(total,start.getProgress(),speedValue())-200));span.setProgress(Math.max(0,Math.min(length-200,span.getMax())));startLabel.setText("Inicio: "+precise(start.getProgress())+" s");spanLabel.setText("Fin: "+precise(trimEnd())+" s · Tramo: "+precise(span.getProgress()+200)+" s · Sticker: "+precise(finalDuration())+" s");changing=false;if(rangeTimeline!=null)rangeTimeline.invalidate();refreshTimeline();refreshAudio();}
+    void updateTrim(boolean fromStart){if(total<200)return;changing=true;int length=span.getProgress()+200;span.setMax(Math.max(0,ClipTiming.maximumSource(total,start.getProgress(),speedValue())-200));span.setProgress(Math.max(0,Math.min(length-200,span.getMax())));startLabel.setText("Inicio: "+precise(start.getProgress())+" s");spanLabel.setText("Fin: "+precise(trimEnd())+" s · Tramo: "+precise(span.getProgress()+200)+" s · Sticker: "+precise(finalDuration())+" s");changing=false;if(rangeTimeline!=null)rangeTimeline.invalidate();if(temporalControls!=null)temporalControls.refresh();refreshTimeline();refreshAudio();}
     final Runnable trimScrub=()->{if(trimSeek>=0)showSourceAt(trimSeek);};
     void queueTrimSeek(int ms){if(!ready)return;trimSeek=ms;handler.removeCallbacks(trimScrub);handler.postDelayed(trimScrub,70);}
     boolean sourceTab(){return editorVisible&&tools!=null&&"Recorte".equals(tools.current);}
@@ -401,7 +413,7 @@ public final class EditorActivity extends Activity {
         if(isVideo&&video!=null)try{video.pause();}catch(RuntimeException ignored){}
         sourceButtons();
     }
-    void showSourceAt(int ms){if(!ready||total<200)return;pauseSource();ms=Math.max(rangeStart,Math.min(total-1,ms));if(!originalDragging){sourcePosition.setText("Original: "+precise(ms)+" / "+precise(total)+" s");if(isVideo){originalSeek.setProgress(ms);if(rangeTimeline!=null)rangeTimeline.invalidate();}}if(isVideo){requestSourceSeek(ms,false);requestVisualFrame(ms);}else if(hasAnimatedSource)seekImageAt(ms);}
+    void showSourceAt(int ms){if(!ready||total<200)return;visualOutputOverride=-1;pauseSource();ms=Math.max(rangeStart,Math.min(total-1,ms));if(!originalDragging){sourcePosition.setText("Original: "+precise(ms)+" / "+precise(total)+" s");if(isVideo){originalSeek.setProgress(ms);if(rangeTimeline!=null)rangeTimeline.invalidate();}}if(isVideo){requestSourceSeek(ms,false);requestVisualFrame(ms);}else if(hasAnimatedSource)seekImageAt(ms);}
     void requestSourceSeek(int ms,boolean playAfter){
         pendingSeek=Math.max(rangeStart,Math.min(total-1,ms));sourcePlayRequested=playAfter;
         if(!sourceTab())return;
@@ -496,11 +508,28 @@ public final class EditorActivity extends Activity {
     void invalidatePreview(){if(clipPlayer!=null)clipPlayer.stop();if(visual!=null)visual.invalidate();revision++;result=null;resultSound=null;prepared=null;if(checkFinal!=null)checkFinal.setEnabled(false);stopSound();if(listenSound!=null)listenSound.setEnabled(false);if(save!=null)save.setEnabled(false);if(resultDrawable instanceof Animatable a)a.stop();if(output!=null)output.setImageDrawable(null);resultDrawable=null;if(status!=null)status.setText("Generá la vista previa para comprobar los cambios.");}
     float speedValue(){return new float[]{.75f,1,1.25f,1.5f,2}[speedIndex];}
     void refreshSpeedChips(){if(speedChips==null)return;for(int i=0;i<speedChips.length;i++){Brand.chip(speedChips[i],i==speedIndex);speedChips[i].setTextSize(12);}}
-    void setSpeed(int value){if(!ready||working||cutting||speedIndex==value)return;pauseSource();speedIndex=value;refreshSpeedChips();if(total>=200)updateTrim(false);else{refreshTimeline();refreshAudio();}invalidatePreview();}
+    void setSpeed(int value){if(!ready||working||cutting||speedIndex==value)return;pauseSource();visualOutputOverride=-1;speedIndex=value;refreshSpeedChips();if(total>=200)updateTrim(false);else{refreshTimeline();refreshAudio();}invalidatePreview();}
     void refreshVisualModes(){if(imageMode==null||textMode==null||rectangleButton==null)return;Brand.chip(imageMode,visualMode==0||visualMode==2);Brand.chip(textMode,visualMode==1);Brand.chip(rectangleButton,visualMode==3);}
 
     int motionId(){return StickerMotion.selectedId(imageMotion.getSelectedItemPosition(),legacyMotion);}
-    int finalDuration(){boolean moving=total>=200||imageMotion.getSelectedItemPosition()!=0;int base=Math.max(100,ClipTiming.outputMs(total>=200?span.getProgress()+200:imageMotion.getSelectedItemPosition()!=0?2000:100,speedValue()));return moving||layerPanel==null?base:Math.max(base,layerPanel.longest());}
+    TemporalMap temporalMap(){return total>=200&&temporalControls!=null&&temporalControls.spec.active()?temporalControls.spec.map(span.getProgress()+200,speedValue()):null;}
+    boolean temporalOriginal(){return isVideo&&soundMode!=null&&soundMode.getSelectedItemPosition()==1&&temporalMap()!=null;}
+    int finalDuration(){
+        TemporalMap map=temporalMap();if(map!=null)return map.duration;
+        boolean moving=total>=200||imageMotion.getSelectedItemPosition()!=0;int base=Math.max(100,ClipTiming.outputMs(total>=200?span.getProgress()+200:imageMotion.getSelectedItemPosition()!=0?2000:100,speedValue()));return moving||layerPanel==null?base:Math.max(base,layerPanel.longest());
+    }
+    void temporalChanged(){
+        visualOutputOverride=-1;pauseSource();if(total>=200)updateTrim(false);if(captionInfo!=null&&!cues.isEmpty())captionInfo.setText("Revisá los tiempos de las frases al cambiar el movimiento. Podés volver a generar los subtítulos.");if(visual!=null)visual.invalidate();invalidatePreview();
+    }
+    int sourceForOutput(int output){
+        if(total<200)return 0;TemporalMap map=temporalMap();return start.getProgress()+(map==null?ClipTiming.clamp(Math.round(output*speedValue()),0,span.getProgress()+199):map.sourceAt(output));
+    }
+    int outputForSource(int source){
+        if(total<200)return 0;TemporalMap map=temporalMap();int relative=source-start.getProgress();
+        return map==null?ClipTiming.clamp(Math.round(relative/speedValue()),0,Math.max(0,finalDuration()-1)):map.outputAt(relative);
+    }
+    int visualOutputTime(){return visualOutputOverride>=0?ClipTiming.clamp(visualOutputOverride,0,Math.max(0,finalDuration()-1)):outputForSource(visualTime);}
+    void showOutputAt(int ms){if(!ready||total<200)return;int output=ClipTiming.clamp(ms,0,Math.max(0,finalDuration()-1));showSourceAt(sourceForOutput(output));visualOutputOverride=output;if(visual!=null)visual.invalidate();}
     String precise(int ms){return String.format(Locale.forLanguageTag("es-AR"),"%.2f",ms/1000f);}
     void refreshCursor(){if(cursor==null)return;int ms=cursor.getProgress();cursorLabel.setText("Posición: "+precise(ms)+" s / "+precise(finalDuration())+" s");int i=Timeline.active(cues,ms==finalDuration()?Math.max(0,ms-1):ms);activeLabel.setText(i<0?"Sin texto":cues.get(i).text());timeline.invalidate();if(visual!=null)visual.invalidate();}
     void refreshTimeline(){
@@ -516,15 +545,17 @@ public final class EditorActivity extends Activity {
     }
     void chooseCaptions(){
         if(!ready||working||cutting||recording)return;
+        if(finalDuration()>10000){captionInfo.setText("Acortá el movimiento a 10 segundos antes de subtitular.");return;}
         if(finalDuration()<200||(total<200&&imageMotion.getSelectedItemPosition()==0)){captionInfo.setText("Necesitás un video o una composición animada.");return;}
         ArrayList<String> labels=new ArrayList<>();ArrayList<SpeechCaptions.Request> requests=new ArrayList<>();
         int window=Math.min(9800,finalDuration());
         if(isVideo&&total>=200){
-            int len=Math.min(span.getProgress()+200,(int)Math.ceil(finalDuration()*speedValue()));
-            labels.add("Audio original del video");requests.add(new SpeechCaptions.Request(uri,start.getProgress(),len,speedValue(),0,finalDuration()));
+            TemporalMap map=temporalMap();
+            if(map!=null){labels.add("Audio original con tiempo avanzado");requests.add(new SpeechCaptions.Request(uri,start.getProgress(),map.sourceDuration,1f,0,Math.min(9800,map.duration),map));}
+            else{int len=Math.min(span.getProgress()+200,(int)Math.ceil(finalDuration()*speedValue()));labels.add("Audio original del video");requests.add(new SpeechCaptions.Request(uri,start.getProgress(),len,speedValue(),0,finalDuration()));}
         }
         Uri chosen=selectedAudio();
-        if(chosen!=null&&soundOutputLength()>=100){
+        if(chosen!=null&&!temporalOriginal()&&soundOutputLength()>=100){
             int delay=audioDelay.getProgress()*100;int len=Math.min(soundSourceLimit(),(int)Math.ceil(soundOutputLength()*soundSpeed()));
             labels.add("Sonido que elegiste en el editor");requests.add(new SpeechCaptions.Request(chosen,selectedAudioStart(),len,soundSpeed(),delay,Math.min(window,delay+soundOutputLength())));
         }
@@ -532,7 +563,7 @@ public final class EditorActivity extends Activity {
         if(requests.size()==1)confirmCaptions(requests.get(0));else new BrandDialog(this).setTitle("¿Qué audio querés subtitular?").setItems(labels.toArray(new String[0]),(d,i)->confirmCaptions(requests.get(i))).setNegativeButton("Cancelar",null).show();
     }
     void confirmCaptions(SpeechCaptions.Request request){
-        String message=(SpeechCaptions.installed(this)?"El reconocimiento se realiza en el celular.":"La primera vez se descarga el modelo de español (aprox. 39 MB). Después funciona sin conexión. No se envían tus audios.")+(cues.isEmpty()?"":"\n\nSi se reconoce diálogo, se reemplazarán las frases actuales. Podés deshacer el cambio.");
+        String message=(SpeechCaptions.installed(this)?"El reconocimiento se realiza en el celular.":"La primera vez se descarga el modelo de español (aprox. 39 MB). Después funciona sin conexión. No se envían tus audios.")+(request.temporal()!=null&&(request.temporal().spec.mode()==TemporalMap.Mode.REVERSE||request.temporal().spec.mode()==TemporalMap.Mode.BOOMERANG)?"\n\nEl audio invertido puede no contener diálogo reconocible.":"")+(cues.isEmpty()?"":"\n\nSi se reconoce diálogo, se reemplazarán las frases actuales. Podés deshacer el cambio.");
         new BrandDialog(this).setTitle("Generar subtítulos").setMessage(message).setNegativeButton("Cancelar",null).setPositiveButton("Generar",(d,w)->runCaptions(request)).show();
     }
     void runCaptions(SpeechCaptions.Request request){
@@ -561,8 +592,7 @@ public final class EditorActivity extends Activity {
     }
     void renderCues(){if(cueList==null)return;if(fullPhrase!=null)fullPhrase.setVisibility(cues.isEmpty()?View.VISIBLE:View.GONE);cueList.removeAllViews();for(int i=0;i<cues.size();i++){final int index=i;Timeline.Cue c=cues.get(i);String suffix=c.end()>finalDuration()?" · excede el tramo":"";button(cueList,btn(c.text()+" · "+precise(c.start())+"–"+precise(c.end())+" s"+suffix,v->editCue(index)));}timeline.invalidate();}
     void seekSource(){
-        if(!ready)return;final int ms=Math.min(Math.max(0,total-1),start.getProgress()+Math.round(cursor.getProgress()*speedValue()));
-        showSourceAt(ms);
+        if(!ready)return;showOutputAt(cursor.getProgress());
     }
     void seekImageAt(final int ms){
         if(!hasAnimatedSource)return;final int token=++seekRevision;
@@ -639,6 +669,16 @@ public final class EditorActivity extends Activity {
     @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(res!=RESULT_OK||data==null)return;if(req==LayerPanel.PICK){layerPanel.pick(data);return;}if(req==401&&data.getData()!=null)setAudio(data.getData(),"Audio elegido del celular");else try{AudioActions.Pick pick=AudioActions.result(this,req,data);if(pick!=null)setAudio(pick.uri(),pick.label(),pick.start(),pick.end());}catch(Exception ex){soundLabel.setText(ex.getMessage());}}
     void refreshAudio(){
         if(audioControls==null)return;int mode=soundMode.getSelectedItemPosition();audioControls.setVisibility(mode==0?View.GONE:View.VISIBLE);
+        boolean mapped=temporalOriginal();
+        if(audioSample!=null)audioSample.setText(mapped?"Escuchar sonido editado":"Escuchar recorte");
+        if(audioSave!=null)audioSave.setText(mapped?"Guardar sonido en Mis audios":"Guardar recorte en Mis audios");
+        if(temporalSoundInfo!=null){temporalSoundInfo.setVisibility(mapped?View.VISIBLE:View.GONE);if(mapped)temporalSoundInfo.setText("El sonido original acompaña el movimiento. En reversa se invierte; al congelar queda en silencio. Elegí otro sonido para recortarlo o retrasarlo de forma independiente.");}
+        waveform.setVisibility(mapped?View.GONE:View.VISIBLE);audioDelay.setVisibility(mapped?View.GONE:View.VISIBLE);audioDelayLabel.setVisibility(mapped?View.GONE:View.VISIBLE);
+        if(mapped){
+            audioStart.setVisibility(View.GONE);audioLength.setVisibility(View.GONE);audioStartLabel.setVisibility(View.GONE);audioLengthLabel.setVisibility(View.GONE);
+            audioVolumeLabel.setText("Volumen: "+audioVolume.getProgress()+"%");waveform.range(null,0,0,0,0,100,0,true,this::setWaveRange);return;
+        }
+
         int limit=Math.max(1,soundWindow()/100);audioDelay.setMax(Math.max(0,limit-1));
         int a=selectedAudioStart(),length=soundOutputLength();float speed=soundSpeed();
         int lo=mode==1?start.getProgress():audioStart.getMin()*100,hi=mode==1?start.getProgress()+span.getProgress()+200:audioAvailableEnd();
@@ -650,7 +690,7 @@ public final class EditorActivity extends Activity {
         if(waveform!=null)waveform.range(known?selectedAudio():null,lo,hi,a,Math.min(hi,a+Math.round(Math.max(0,length)*speed)),Math.max(100,Math.round(100*speed)),Math.max(0,Math.round((soundWindow()-audioDelay.getProgress()*100)*speed)),true,this::setWaveRange);
     }
     void setWaveRange(AudioTrim.Range r){
-        if(working||recording||!ready){refreshAudio();return;}
+        if(working||recording||!ready||temporalOriginal()){refreshAudio();return;}
         if(soundMode.getSelectedItemPosition()==1){originalOffsetMs=Math.max(0,r.start()-start.getProgress());originalLengthMs=Math.max(100,Math.round(r.length()/soundSpeed()));}
         else{audioFromMs=r.start();audioLengthMs=r.length();}
         refreshAudio();invalidatePreview();
@@ -686,10 +726,11 @@ public final class EditorActivity extends Activity {
     void stopSound(){if(soundPlayer!=null){soundPlayer.release();soundPlayer=null;}if(soundPreview!=null){soundPreview.delete();soundPreview=null;}}
     void playSound(){if(resultSound==null)return;clipPlayer.stop();pauseSource();stopSound();try{soundPreview=File.createTempFile("listen-",".opus",getCacheDir());PackStore.write(soundPreview,resultSound);soundPlayer=new android.media.MediaPlayer();soundPlayer.setDataSource(soundPreview.getAbsolutePath());soundPlayer.setOnPreparedListener(mp->{if(resultDrawable instanceof Animatable a){a.stop();a.start();}mp.start();});soundPlayer.setOnCompletionListener(mp->stopSound());soundPlayer.prepareAsync();}catch(Exception ex){stopSound();status.setText("No se pudo reproducir el audio");}}
     void generate(){
-        if(!ready||working||cutting)return;if(tools!=null)tools.reveal("Resultado");if(hasPreview())return;if(total>=200&&finalDuration()>ClipTiming.MAX_STICKER_MS){status.setText("El sticker final no puede superar 10 segundos.");return;}final int scope=coverScope.getSelectedItemPosition(),selected=cues.indexOf(linkedCue);if(mask!=null&&((scope==1&&cues.isEmpty())||(scope==2&&selected<0))){status.setText("Elegí una frase para el rectángulo o Todo el sticker.");return;}for(Timeline.Cue cue:cues)if(cue.end()>finalDuration()){status.setText("Hay frases fuera del tramo. Ajustá sus tiempos.");return;}final int rev=revision;final int offset=total>=200?start.getProgress():0,duration=total>=200?span.getProgress()+200:2500;
+        if(!ready||working||cutting)return;if(total>=200&&finalDuration()>ClipTiming.MAX_STICKER_MS){if(tools!=null)tools.reveal("Recorte");Toast.makeText(this,"Acortá el tramo o usá Ajustar a 10 s.",Toast.LENGTH_LONG).show();return;}if(tools!=null)tools.reveal("Resultado");if(hasPreview())return;final int scope=coverScope.getSelectedItemPosition(),selected=cues.indexOf(linkedCue);if(mask!=null&&((scope==1&&cues.isEmpty())||(scope==2&&selected<0))){status.setText("Elegí una frase para el rectángulo o Todo el sticker.");return;}for(Timeline.Cue cue:cues)if(cue.end()>finalDuration()){status.setText("Hay frases fuera del tramo. Ajustá sus tiempos.");return;}final int rev=revision;final int offset=total>=200?start.getProgress():0,duration=total>=200?span.getProgress()+200:2500;
         if(layerPanel!=null&&LayerStack.trackingIssue(layerPanel.layers,offset,duration)){tools.show("Capas");Toast.makeText(this,"El tramo cambió. Volvé a vincular el rostro o quitá su seguimiento.",Toast.LENGTH_LONG).show();return;}
         final int sound=soundMode.getSelectedItemPosition();final Uri soundUri=sound==1?uri:audioUri;if(sound==1&&!isVideo){status.setText("Para conservar audio original elegí un video.");return;}if(sound==2&&audioLoading){status.setText("Esperá a que se abra el sonido.");return;}if(sound==2&&soundUri==null){status.setText("Elegí un archivo, grabación o efecto.");return;}final VoiceEffect.Settings voiceSettings=voice.settings();final int soundStart=selectedAudioStart(),soundDelay=audioDelay.getProgress()*100,soundLength=soundRequestedLength(),soundLimit=soundSourceLimit(),soundVolume=audioVolume.getProgress();
         final ArrayList<Timeline.Cue> dialogue=new ArrayList<>();for(Timeline.Cue cue:cues)dialogue.add(new Timeline.Cue(cue.start(),cue.end(),cue.text(),cue.style(),cue.position(),cue.size(),Float.isFinite(cue.x())?cue.x():.5f,Float.isFinite(cue.y())?cue.y():VisualLayout.defaultY(cue.position()),cue.font()));final Timeline.Mask patch=mask;final boolean remove=green.isChecked();final MotionCutout.Mode cutMode=motionCut;final List<LayerStack.Layer> layerSnapshot=layerPanel.snapshot();
+        final TemporalMap timeMap=temporalMap();
         final Workshop.Edit edit=new Workshop.Edit(framing.getSelectedItemPosition()==1,1+zoom.getProgress()/100f,cropX.getProgress()/100f,cropY.getProgress()/100f,speedValue(),motionId(),visualSpec());
         final StickerText.Options opt=new StickerText.Options(movingTextOnly()?"":phrase.getText().toString(),style.getSelectedItemPosition(),position.getSelectedItemPosition(),28+size.getProgress(),textX,Float.isFinite(textY)?textY:VisualLayout.defaultY(position.getSelectedItemPosition()),font.getSelectedItemPosition());
         working=true;preview.setEnabled(false);save.setEnabled(false);checkFinal.setEnabled(false);status.setText("Preparando vista rápida…");
@@ -698,10 +739,10 @@ public final class EditorActivity extends Activity {
         worker.execute(()->{try{
             List<Workshop.Frame> rendered=Workshop.render(this,source,offset,duration,remove,opt,edit,dialogue,patch,scope,selected,cutMode,
                 (done,count)->renderStatus(rev,"Quitando fondo · "+done+" / "+count),layerSnapshot,renderCache,
-                stage->renderStatus(rev,stage));
+                stage->renderStatus(rev,stage),timeMap);
             int audioWindow=rendered.size()>1?Math.min(9800,Workshop.duration(rendered)):9800;
             if(sound!=0)renderStatus(rev,"Preparando sonido…");
-            byte[] audioBytes=sound==0?null:StickerSound.createEdited(this,soundUri,soundStart,Math.min(soundLength,audioWindow-soundDelay),soundDelay,soundVolume,sound==1?edit.speed():1f,soundLimit,voiceSettings);
+            byte[] audioBytes=sound==0?null:sound==1&&timeMap!=null?StickerSound.createTemporal(this,soundUri,offset,timeMap,soundVolume,voiceSettings):StickerSound.createEdited(this,soundUri,soundStart,Math.min(soundLength,audioWindow-soundDelay),soundDelay,soundVolume,sound==1?edit.speed():1f,soundLimit,voiceSettings);
             FramePreview d=new FramePreview(rendered);String elapsed=PerfTime.seconds(began);
             runOnUiThread(()->{if(isDestroyed())return;working=false;preview.setEnabled(ready);if(revision!=rev){status.setText("Los ajustes cambiaron. Generá otra vista previa.");return;}
                 if(resultDrawable instanceof Animatable a)a.stop();resultDrawable=d;prepared=rendered;result=null;resultSound=audioBytes;
@@ -748,7 +789,7 @@ public final class EditorActivity extends Activity {
     VisualState visualState(){return new VisualState(visualZoom,visualX,visualY,textX,textY,size.getProgress(),contour==null?null:contour.clone(),cutout,motionCut,new ArrayList<>(cues),cues.indexOf(linkedCue),mask,coverScope.getSelectedItemPosition());}
     void rememberGesture(){if(size==null)return;undoVisual.push(visualState());while(undoVisual.size()>15)undoVisual.removeLast();redoVisual.clear();}
     void undoGesture(boolean redo){if(working||cutting)return;ArrayDeque<VisualState> from=redo?redoVisual:undoVisual,to=redo?undoVisual:redoVisual;if(from.isEmpty())return;to.push(visualState());VisualState s=from.pop();visualZoom=s.zoom();visualX=s.x();visualY=s.y();textX=s.tx();textY=s.ty();size.setProgress(s.textSize());sizeLabel.setText("Tamaño del texto: "+(28+s.textSize()));contour=s.contour();cutout=s.photo();motionCut=s.motionCut();refreshBackgroundTools();cues.clear();cues.addAll(s.cues());linkedCue=s.linked()<0?null:cues.get(s.linked());mask=s.mask();if(mask!=null)coverStyle.setSelection(mask.mode());coverScope.setSelection(s.scope());if(visualMode==3&&mask==null)setVisualMode(0);refreshTimeline();invalidatePreview();}
-    int visualCue(){if(cues.isEmpty())return -1;int at=total>=200?Math.round((visualTime-start.getProgress())/speedValue()):0;return Timeline.active(cues,Math.max(0,Math.min(finalDuration()-1,at)));}
+    int visualCue(){if(cues.isEmpty())return -1;int at=total>=200?visualOutputTime():0;return Timeline.active(cues,Math.max(0,Math.min(finalDuration()-1,at)));}
     void smartCut(){if(!ready||working||cutting)return;
         if(isVideo||hasAnimatedSource){chooseMotionCut();return;}
         if(visualFrame==null)return;

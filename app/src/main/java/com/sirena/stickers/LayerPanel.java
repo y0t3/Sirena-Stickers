@@ -32,10 +32,10 @@ final class LayerPanel {
     void select(LayerStack.Layer l){selected=l;a.setVisualMode(4);render();if(a.visual!=null)a.visual.invalidate();}
     void enter(){if(selected==null&&!layers.isEmpty())selected=layers.get(layers.size()-1);if(selected!=null)a.setVisualMode(4);render();}
     void leave(){previewMs=-1;if(a.visualMode==4)a.setVisualMode(0);}
-    int time(){if(previewMs>=0)return previewMs;return a.total>=200?Math.max(0,Math.round((a.visualTime-a.start.getProgress())/a.speedValue())):0;}
+    int time(){if(previewMs>=0)return previewMs;return a.total>=200?a.visualOutputTime():0;}
     LayerStack.TrackContext context(){
         int start=a.total>=200?a.start.getProgress():0,duration=a.total>=200?a.span.getProgress()+200:2500;
-        return new LayerStack.TrackContext(a.visualSpec(),start,duration,a.speedValue(),a.total>=200?a.visualTime:-1);
+        return new LayerStack.TrackContext(a.visualSpec(),start,duration,a.speedValue(),a.total>=200?a.visualTime:-1,a.temporalMap());
     }
     void scrollToCanvas(){android.view.ViewParent parent=panel.getParent();while(parent!=null&&!(parent instanceof ScrollView))parent=parent.getParent();if(parent instanceof ScrollView scroll)scroll.smoothScrollTo(0,0);}
     void choose(){
@@ -192,7 +192,7 @@ final class LayerPanel {
     void seekMoment(int ms){
         previewMs=Math.max(0,Math.min(a.finalDuration()-1,ms));if(time!=null&&time.getProgress()!=previewMs){syncing=true;time.setProgress(previewMs);syncing=false;}
         if(timeLabel!=null)timeLabel.setText("Instante de capas: "+a.precise(previewMs)+" s");
-        if(a.total>=200)a.showSourceAt(a.start.getProgress()+Math.round(previewMs*a.speedValue()));sync();keysChanged();if(a.visual!=null)a.visual.invalidate();
+        if(a.total>=200)a.showOutputAt(previewMs);sync();keysChanged();if(a.visual!=null)a.visual.invalidate();
     }
     void keysChanged(){
         if(selected==null||selected.keys==null||keyLabel==null||keyChips==null)return;
@@ -219,7 +219,7 @@ final class LayerPanel {
     }
     void chooseTracking(LayerStack.Layer l){
         if(!idle()||a.total<200||!layers.contains(l))return;if(l.keys!=null){toast("Quitá la animación propia antes de vincular otro rostro. Después podés volver a animar la capa.");return;}
-        int start=a.start.getProgress(),duration=a.span.getProgress()+200,wanted=Math.max(start,Math.min(start+duration-1,previewMs>=0?start+Math.round(previewMs*a.speedValue()):a.visualTime));
+        int start=a.start.getProgress(),duration=a.span.getProgress()+200,wanted=Math.max(start,Math.min(start+duration-1,previewMs>=0?a.sourceForOutput(previewMs):a.visualTime));
         if(analysisCache!=null&&analysisCache.start()==start&&analysisCache.duration()==duration&&Math.abs(analysisCache.anchorMs()-wanted)<=350){pickFace(l,analysisCache);return;}
         final Uri source=a.uri;final boolean permitCache=a.motionCut==MotionCutout.Mode.NONE;
         startBusy();java.util.concurrent.atomic.AtomicBoolean stop=new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -255,9 +255,9 @@ final class LayerPanel {
             l.tracking=new LayerTracking(path,ref,true,true);
             l.x=LayerStack.clamp(ref.x(),-.5f,1.5f);l.y=LayerStack.clamp(ref.y()-.08f*ref.size(),-.5f,1.5f);
             l.scale=LayerStack.clamp(ref.size()*1.35f,.04f,2f);l.rotation=FaceTrackMath.angle(ref.angle());
-            previewMs=Math.max(0,Math.round((analysis.anchorMs()-a.start.getProgress())/a.speedValue()));
+            previewMs=a.outputForSource(analysis.anchorMs());
             Bitmap still=analysis.thumbnail().copy(Bitmap.Config.ARGB_8888,false);if(still!=null)a.setVisualFrame(still,analysis.anchorMs());
-            a.showSourceAt(analysis.anchorMs());select(l);change();scrollToCanvas();
+            a.showOutputAt(previewMs);select(l);change();scrollToCanvas();
             toast("Rostro vinculado. Ajustá la cabeza sobre la cara y probá otros instantes.");
         });
     }

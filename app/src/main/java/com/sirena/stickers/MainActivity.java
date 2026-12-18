@@ -100,11 +100,12 @@ public class MainActivity extends Activity {
         }catch(Exception ex){message("No se pudo abrir "+(video?"el video":"la foto")+" de la cámara.");}
     }
     void pickVideo(){new BrandDialog(this).setTitle("Elegí el archivo").setItems(new String[]{"Video MP4 / otros videos","GIF animado"},(d,i)->workshopOptions(i==0?"video/*":"image/gif")).setNegativeButton("Cancelar",null).show();}
+    String installedVersion(){try{String v=getPackageManager().getPackageInfo(getPackageName(),0).versionName;return v==null?"":" · v"+v;}catch(Exception ignored){return "";}}
     void renderCreate(){
         content.addView(Brand.artwork(this,false),new LinearLayout.LayoutParams(-1,-2));space(content,14);heading("¿Qué hacemos hoy?","Tu laboratorio de memes.");
         LinearLayout r=new LinearLayout(this);tile(r,"▧","Desde galería","Fotos, videos, GIF y stickers",Brand.CYAN,v->workshopOptions("*/*"));tile(r,"↗","Desde Internet","Navegador y enlaces",Brand.PINK,v->linkDialog(""));content.addView(r);space(content,8);
         LinearLayout r2=new LinearLayout(this);tile(r2,"📷","Cámara","Foto o video",Brand.YELLOW,v->chooseCamera());tile(r2,"T","Solo texto","Frases y memes",0xffb789ff,v->startActivity(new Intent(this,TextEditorActivity.class)));content.addView(r2);space(content,14);
-        fullButton("Composición libre · Capas",Brand.VIOLET,WHITE,v->blankComposition());fullButton("Borradores",CARD,WHITE,v->{page=3;render();});TextView footer=text("Y0sTick3r · by Guiy0t3 · v2.6.0",12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
+        fullButton("Composición libre · Capas",Brand.VIOLET,WHITE,v->blankComposition());fullButton("Borradores",CARD,WHITE,v->{page=3;render();});TextView footer=text("Y0sTick3r · by Guiy0t3"+installedVersion(),12,MUTED,false);footer.setGravity(Gravity.CENTER);content.addView(footer);
     }
     void blankComposition(){
         if(busy)return;
@@ -117,7 +118,7 @@ public class MainActivity extends Activity {
         List<SingleStore.Item> singles=SingleStore.list(this);heading("Mis stickers",singles.size()+" creaciones");
         LinearLayout quick=new LinearLayout(this);quick.setGravity(Gravity.CENTER_VERTICAL);
         Button pack=button("+ Armar pack",v->chooseSingles());Brand.action(pack,Brand.YELLOW,Brand.INK);pack.setEnabled(!busy&&!singles.isEmpty());quick.addView(pack,new LinearLayout.LayoutParams(0,dp(48),1));
-        Button media=button("Mis recursos",v->resources());Brand.action(media,CARD,WHITE);media.setEnabled(!busy);LinearLayout.LayoutParams ml=new LinearLayout.LayoutParams(0,dp(48),1);ml.setMarginStart(dp(8));quick.addView(media,ml);content.addView(quick);space(content,8);fullButton("Borradores · "+DraftStore.list(this).size(),CARD,WHITE,v->{page=3;render();});space(content,4);
+        Button media=button("Mis audios",v->resources());Brand.action(media,CARD,WHITE);media.setEnabled(!busy);LinearLayout.LayoutParams ml=new LinearLayout.LayoutParams(0,dp(48),1);ml.setMarginStart(dp(8));quick.addView(media,ml);content.addView(quick);space(content,8);fullButton("Borradores · "+DraftStore.list(this).size(),CARD,WHITE,v->{page=3;render();});space(content,4);
         if(singles.isEmpty()){content.addView(text("Todavía no hay stickers. ¡Creá el primero!",16,MUTED,false));space(content,10);fullButton("Crear sticker",Brand.VIOLET,WHITE,v->{page=0;render();});return;}
         EditText query=new EditText(this);Brand.field(query);query.setSingleLine(true);query.setHint("Buscar por nombre…");query.setText(galleryQuery);query.setEnabled(!busy);content.addView(query,ToolSections.spaced(this,0,9));
         HorizontalScrollView filterScroll=new HorizontalScrollView(this);filterScroll.setHorizontalScrollBarEnabled(false);
@@ -155,7 +156,7 @@ public class MainActivity extends Activity {
     }
     void openDraft(DraftStore.Draft d){if(!busy)startActivity(new Intent(this,d.text()?TextEditorActivity.class:EditorActivity.class).putExtra("draft_id",d.id()));}
     void resources(){
-        new BrandDialog(this).setTitle("Mis recursos").setItems(new String[]{"Mis audios","Videos base guardados"},(d,i)->startActivity(new Intent(this,i==0?AudioLibraryActivity.class:MotionLibraryActivity.class))).setNegativeButton("Cerrar",null).show();
+        startActivity(new Intent(this,AudioLibraryActivity.class));
     }
     int galleryColumns(){return getResources().getConfiguration().screenWidthDp>=520?3:2;}
     void showGrid(LinearLayout grid,TextView count,List<SingleStore.Item> all){

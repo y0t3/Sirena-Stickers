@@ -48,6 +48,14 @@ final class AudioActions {
             worker.execute(()->{String msg;try{byte[] clip=StickerSound.createEdited(a,uri,start,length,0,volume,speed,maxSource,effect);AudioStore.save(a,label,clip);msg="Audio guardado en Mis audios.";}catch(Exception ex){msg=ex.getMessage();}final String answer=msg;a.runOnUiThread(()->{if(!a.isDestroyed())report.show(answer==null?"No se pudo guardar":answer);});});
         }).show();
     }
+    static void saveTemporal(Activity a,ExecutorService worker,Uri uri,int start,TemporalMap map,int volume,VoiceEffect.Settings effect,Report report){
+        EditText name=new EditText(a);Brand.field(name);name.setSingleLine(true);name.setHint("Nombre del audio editado");
+        name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
+        new BrandDialog(a).setTitle("Guardar sonido editado").setView(name).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{
+            String title=name.getText().toString().trim();String label=title.isEmpty()?"Audio":title;report.show("Guardando sonido…");
+            worker.execute(()->{String msg;try{AudioStore.save(a,label,StickerSound.createTemporal(a,uri,start,map,volume,effect));msg="Audio guardado en Mis audios.";}catch(Exception ex){msg=ex.getMessage();}String answer=msg;a.runOnUiThread(()->{if(!a.isDestroyed())report.show(answer==null?"No se pudo guardar":answer);});});
+        }).show();
+    }
     static final class Player {
         final Activity a;MediaPlayer player;File temp;int generation;
         Player(Activity a){this.a=a;}
@@ -62,6 +70,13 @@ final class AudioActions {
         }
         void bytes(byte[] data,Runnable onStart,Report report){
             stop();try{File f=File.createTempFile("clip-", ".opus",a.getCacheDir());PackStore.write(f,data);play(f,onStart,report);temp=f;}catch(Exception ex){stop();report.show("No se pudo preparar el audio");}
+        }
+        void sampleTemporal(ExecutorService worker,Uri uri,int start,TemporalMap map,int volume,VoiceEffect.Settings effect,Report report){
+            stop();int token=generation;report.show("Preparando sonido editado…");
+            worker.execute(()->{try{
+                byte[] clip=StickerSound.createTemporal(a,uri,start,map,volume,effect);
+                a.runOnUiThread(()->{if(!a.isDestroyed()&&token==generation){report.show("Escuchando sonido editado");bytes(clip,()->{},report);}});
+            }catch(Exception ex){a.runOnUiThread(()->{if(!a.isDestroyed()&&token==generation)report.show(ex.getMessage()==null?"No se pudo leer audio":ex.getMessage());});}});
         }
         void sample(ExecutorService worker,Uri uri,int start,int len,int volume,Report report){
             sample(worker,uri,start,len,volume,1f,Integer.MAX_VALUE,VoiceEffect.ORIGINAL,report);

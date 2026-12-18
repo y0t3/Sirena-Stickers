@@ -48,6 +48,16 @@ final class StickerSound {
         for(int i=0;i<count;i++)pcm[delay*48+i]=VoiceEffect.clamp(clip[i]*volume/100f);
         return encodeSound(c,pcm);
     }
+    static byte[] createTemporal(Context c,Uri uri,int start,TemporalMap map,int volume,VoiceEffect.Settings effect)throws Exception{
+        if(Build.VERSION.SDK_INT<29)throw new IOException("El audio requiere Android 10 o superior");
+        if(map.duration>ClipTiming.MAX_STICKER_MS)throw new IOException("Acortá el tramo para que no supere 10 segundos");
+        short[] original=decode(c,uri,start,map.sourceDuration);
+        short[] pcm=map.audio(original,RATE,9800);
+        if(pcm.length<4800)throw new IOException("Audio demasiado corto");
+        if(effect.kind()!=0&&effect.strength()!=0)pcm=VoiceEffect.apply(pcm,effect,RATE);
+        for(int i=0;i<pcm.length;i++)pcm[i]=VoiceEffect.clamp(pcm[i]*volume/100f);
+        return encodeSound(c,pcm);
+    }
     static void effect(File file,int kind)throws IOException{
         int n=kind==0?36000:kind==1?43200:kind==2?24000:48000;short[] pcm=new short[n];Random rnd=new Random(73+kind);
         for(int i=0;i<n;i++){double t=i/(double)RATE,v;

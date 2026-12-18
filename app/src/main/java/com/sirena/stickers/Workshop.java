@@ -279,6 +279,9 @@ final class Workshop {
         }catch(Exception|OutOfMemoryError e){for(Frame f:out)f.image().recycle();throw e;}
     }
     static List<Frame> render(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit,List<Timeline.Cue> cues,Timeline.Mask mask,int maskScope,int maskCue,MotionCutout.Mode cutMode,java.util.function.BiConsumer<Integer,Integer> progress,List<LayerStack.Layer> layers,FrameCache cache,java.util.function.Consumer<String> stage)throws Exception{
+        return render(c,uri,startMs,durationMs,green,text,edit,cues,mask,maskScope,maskCue,cutMode,progress,layers,cache,stage,null);
+    }
+    static List<Frame> render(Context c,Uri uri,int startMs,int durationMs,boolean green,StickerText.Options text,Edit edit,List<Timeline.Cue> cues,Timeline.Mask mask,int maskScope,int maskCue,MotionCutout.Mode cutMode,java.util.function.BiConsumer<Integer,Integer> progress,List<LayerStack.Layer> layers,FrameCache cache,java.util.function.Consumer<String> stage,TemporalMap temporal)throws Exception{
         Clip clip=null;List<Frame> normalized=null;boolean borrowed=false,success=false;
         if(LayerStack.trackingIssue(layers,startMs,durationMs))throw new IOException("El tramo cambió: volvé a analizar los rostros en Capas.");
         try{
@@ -302,12 +305,13 @@ final class Workshop {
             }else{clip=crop(clip,edit);normalized=normalize(clip,green);}
             if(!borrowed)release(clip);clip=null;
             if(normalized.size()==1&&edit.motion()!=0){List<Frame> old=normalized;normalized=animateStill(old.get(0).image(),edit.motion());for(Frame frame:old)frame.image().recycle();}
-            if(normalized.size()>1)normalized=retime(normalized,edit.speed());
+            if(temporal!=null&&temporal.spec.active()){if(stage!=null)stage.accept("Aplicando movimiento temporal…");normalized=TemporalFrames.apply(normalized,temporal);}
+            else if(normalized.size()>1)normalized=retime(normalized,edit.speed());
             if(cues.isEmpty()){
                 if(mask!=null&&maskScope==0)Timeline.cover(normalized,mask);
                 if(text!=null&&!text.phrase().trim().isEmpty())StickerText.apply(normalized,text);
             }else normalized=Timeline.apply(normalized,cues,mask,maskScope,maskCue);
-            normalized=LayerStack.compose(normalized,layers,new LayerStack.TrackContext(edit.visual(),startMs,durationMs,edit.speed(),-1));
+            normalized=LayerStack.compose(normalized,layers,new LayerStack.TrackContext(edit.visual(),startMs,durationMs,edit.speed(),-1,temporal));
             // Captions and layer edges can split a frame into tiny intervals.
             // Shift boundaries, not total duration or the number of composed frames.
             if(normalized.size()>1)normalized=retime(normalized,1f);

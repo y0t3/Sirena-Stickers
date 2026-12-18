@@ -106,8 +106,9 @@ final class LayerStack {
         float q=512*scale/Math.max(b.getWidth(),b.getHeight()),w=b.getWidth()*q,h=b.getHeight()*q;
         return new RectF(-w/2,-h/2,w/2,h/2);
     }
-    record TrackContext(VisualLayout.Spec visual,int start,int duration,float speed,int sourceOverride){
-        int sourceTime(int output){return sourceOverride>=0?sourceOverride:start+Math.max(0,Math.min(duration-1,Math.round(output*speed)));}
+    record TrackContext(VisualLayout.Spec visual,int start,int duration,float speed,int sourceOverride,TemporalMap temporal){
+        TrackContext(VisualLayout.Spec visual,int start,int duration,float speed,int sourceOverride){this(visual,start,duration,speed,sourceOverride,null);}
+        int sourceTime(int output){return sourceOverride>=0?sourceOverride:start+(temporal!=null?temporal.sourceAt(output):Math.max(0,Math.min(duration-1,Math.round(output*speed))));}
     }
     static boolean trackingIssue(List<Layer> layers,int start,int duration){
         for(Layer l:layers)if(active(l)&&l.tracking!=null&&!l.tracking.path().covers(start,duration))return true;return false;
